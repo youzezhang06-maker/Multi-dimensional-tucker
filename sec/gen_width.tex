@@ -2,7 +2,7 @@
 \begin{axis}[width=\columnwidth,height=0.6\columnwidth,xmode=log,log basis x=2,ymode=log,
   xlabel={width $M$ of the range of mode 2},ylabel={error / error of Tucker-ALS},xtick={2,4,8,16,32,64},
   xticklabels={2,4,8,16,32,64},tick label style={font=\scriptsize},label style={font=\scriptsize},
-  legend style={font=\tiny,at={(0.98,0.98)},anchor=north east},legend cell align=left]
+  legend style={font=\tiny,at={(0.98,0.95)},anchor=north east,row sep=-1pt},legend cell align=left]
 \addplot[blue,mark=*,mark size=1.2pt] coordinates {(2,1.0524) (4,1.0146) (8,1) (16,1.0549) (32,1.0564) (64,1.0759)};
 \addlegendentry{AirQuality}
 \addplot[blue,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,5727.5) (4,191.7) (8,2.7538) (16,1.536) (32,1.1955) (64,1.0785)};
@@ -15,5 +15,7 @@
 \addplot[orange!90!black,mark=*,mark size=1.2pt] coordinates {(2,1.0385) (4,1.0441) (8,1.0178) (16,1.02) (32,1.023) (64,1.0236)};
 \addlegendentry{KRStock}
 \addplot[orange!90!black,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,1.6811) (4,1.3752) (8,1.2192) (16,1.1327) (32,1.0598) (64,1.0234)};
+\addlegendimage{black,mark=*,mark size=1.2pt}\addlegendentry{\ours{} (ours)}
+\addlegendimage{black,dashed,mark=o,mark size=1.2pt}\addlegendentry{TUCKET-cut}
 \end{axis}
 \end{tikzpicture}

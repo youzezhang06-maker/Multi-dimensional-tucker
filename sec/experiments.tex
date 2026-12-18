@@ -1,14 +1,25 @@
-\section{Experiments}
+\section{Experimental Evaluation}
 \label{sec:exp}
 
-We answer four questions.
-\textbf{(Q1)} Does \sstitch{} return the same decompositions as STITCH in floating-point arithmetic?
-\textbf{(Q2)} How much does it reduce the cost of STITCH and of inserts, for TUCKET ($q=0$) and for \ours{} ($q=1$)?
-\textbf{(Q3)} How accurate are the answers of \ours{} to multi-dimensional range queries, compared with Tucker-ALS and with
-cutting TUCKET's decompositions?
-\textbf{(Q4)} How fast are these queries?
+In this section, we evaluate \ours{} and \sstitch{} on four real tensor streams and on synthetic data. We summarize our
+findings as follows:
+\begin{enumerate}
+  \renewcommand{\labelenumi}{(\roman{enumi})}
+  \item \Sstitch{} returns the same decompositions as STITCH up to rounding on all data sets
+        (Section~\ref{sec:exp-exact}).
+  \item On the full real streams, \sstitch{} reduces the total STITCH time of TUCKET by \qzStitch$\times$ and its slowest
+        insert by \qzWorst$\times$. For \ours{}, it makes the slowest insert \qoInsMax$\times$ faster, while the total STITCH
+        time of the build hardly changes in our Python prototype (Section~\ref{sec:exp-cost}).
+  \item In \qoWins{} random queries, \ours{} is more accurate than TUCKET-cut, with a median excess error of
+        \qoMedOurs\% against \qoMedCut\% (Section~\ref{sec:exp-query}).
+  \item \ours{} answers these queries \qoLatRatioBig$\times$ faster than Tucker-ALS on the queried box on the three larger
+        data sets (Section~\ref{sec:exp-query}).
+  \item On synthetic streams, \sstitch{} saves more as the stream gets longer and as the static modes get larger, as
+        predicted by our analysis (Section~\ref{sec:exp-scale}).
+\end{enumerate}
 
-\subsection{Setup}
+\subsection{Experimental Settings}
+\label{sec:exp-settings}
 
 \begin{table}[t]
 \caption{Data sets. Mode 2 is the query mode in the multi-dimensional experiments, which use the whole stream (the first
@@ -41,31 +52,7 @@ is below the true rank), weights $w_j(t)=1.5+\sin(2\pi f_jt/T+\phi_j)$, factor m
 Gaussian noise $\T{E}_t$ with $10\%$ of the standard deviation of the signal. For $q=1$, every component is supported on a
 random window of $D/4$ indices of the query mode, so that different ranges of the query mode have different factors.
 
-\paragraph{Implementation and settings} All methods are implemented in Python with NumPy. The two STITCH versions share all
-code except the subspace steps (bases, projected start, mapping back, nested time factors), and every STITCH receives the
-same random starting factors in both versions, so that the comparison isolates the effect of \sstitch{}. As in TUCKET,
-Tucker-ALS, STITCH, and Multi-Stitch stop when the fit changes by less than $10^{-2}$ or after 20 sweeps, the threshold for
-partial hits is $\theta=0.7$, and the target rank is $10$, except $5$ on the pollutant mode of AirQuality. Every run uses one
-thread. The full-stream runs of TUCKET use a Linux virtual machine with 4 cores of an Apple silicon laptop
-processor and 6~GB of memory, up to four runs at a time; all other experiments use a Linux server with an Intel Xeon
-processor at 2.3~GHz and 7~GB of memory, two runs at a time. The two STITCH versions are always compared on the same
-machine and under the same load.
-
-\paragraph{Inserts} For $q=0$ we stream every real data set in full. Every time step is decomposed by Tucker-ALS, the
-completed nodes are STITCHed with either version, and we record the time of every insert. To check exactness on real data,
-we also keep up to six stored nodes (the first and the middle node of levels 4, 8 and 12, where they exist) and measure
-their reconstruction errors. For $q=1$, building \ours{} over all indices of mode~2 is beyond our Python prototype (for Traffic, every time node
-would hold $2\cdot1084-1=2167$ decompositions). We therefore build it over the whole stream (the first 8192 time steps of
-AirQuality) and 64 indices of mode~2: the first 64, except for USStock, where many companies contain only zeros and we take
-the first 64 companies with data. Mode~3 is taken in full. The structure is built one time step after another, as by real
-inserts, and every combination of every time node is computed; to fit in memory, we store only the blocks that our
-queries use. The decompositions of the single-position leaves are computed once and shared by both versions.
-
-\paragraph{Queries} On the same slices, we use two query sets. The \emph{random} set has 30 queries per data set: the time
-length $L$ is uniform in $[11,T]$, the width $M$ of the range of mode~2 is uniform in $[2,64]$, and both ranges are placed
-uniformly. The \emph{width} set has 20 queries for every $M\in\{2,4,8,16,32,64\}$, with $L$ and the positions drawn in the
-same way. We drop the \wdSkipped{} queries whose box contains only zeros, for which the relative error is undefined. We
-compare
+\paragraph{Baselines} For queries, we compare
 (i) \ours{};
 (ii) \emph{TUCKET-cut}, which builds TUCKET on the subset, cuts every hit to the queried rows of mode~2 (it keeps those rows
 of the factor, re-orthonormalizes them by QR and multiplies the triangular factor into the core, as TUCKET does with partial
@@ -73,13 +60,41 @@ hits along time~\cite{qiu2024tucket}) and stitches the cut hits; and
 (iii) Tucker-ALS on the queried box $\T{B}$, started from the HOSVD~\cite{delathauwer2000hosvd}, with tolerance $10^{-6}$ and
 at most 200 sweeps. Tucker-ALS serves as the accuracy reference and as the latency baseline. With TUCKET's settings
 (tolerance $10^{-2}$, at most 20 sweeps), its error is within \alsTwentyMax\% of this reference on every random query of
-\alsTwentySets{} (median \alsTwentyGap\%). We report the relative reconstruction error $\|\T{B}-\hat{\T{B}}\|_F/\|\T{B}\|_F$
-and TUCKET's error metric $\|\T{B}-\hat{\T{B}}_A\|_F/\|\T{B}-\hat{\T{B}}_{\mathrm{ref}}\|_F-1$~\cite{qiu2024tucket}, which
-is $0$ when method $A$ is as accurate as the reference; we call it the \emph{excess error}. Latency is the time from
-receiving a query to returning its decomposition; the methods answer every query one after another in the same run, and
-Tucker-ALS reads the box from memory.
+\alsTwentySets{} (median \alsTwentyGap\%). For inserts, we compare the usual STITCH with \sstitch{}, both in TUCKET ($q=0$)
+and in \ours{} ($q=1$).
 
-\subsection{Exactness (Q1)}
+\paragraph{Workloads} \emph{Inserts.} For $q=0$ we stream every real data set in full. Every time step is decomposed by
+Tucker-ALS, the completed nodes are STITCHed with either version, and we record the time of every insert. To check
+exactness on real data, we also keep up to six stored nodes (the first and the middle node of levels 4, 8 and 12, where they
+exist) and measure their reconstruction errors. For $q=1$, building \ours{} over all indices of mode~2 is beyond our Python
+prototype (for Traffic, every time node would hold $2\cdot1084-1=2167$ decompositions). We therefore build it over the whole
+stream (the first 8192 time steps of AirQuality) and 64 indices of mode~2: the first 64, except for USStock, where many
+companies contain only zeros and we take the first 64 companies with data. Mode~3 is taken in full. The structure is built
+one time step after another, as by real inserts, and every combination of every time node is computed; to fit in memory, we
+store only the blocks that our queries use. The decompositions of the single-position leaves are computed once and shared
+by both versions.
+\emph{Queries.} On the same slices, we use two query sets. The \emph{random} set has 30 queries per data set: the time
+length $L$ is uniform in $[11,T]$, the width $M$ of the range of mode~2 is uniform in $[2,64]$, and both ranges are placed
+uniformly. The \emph{width} set has 20 queries for every $M\in\{2,4,8,16,32,64\}$, with $L$ and the positions drawn in the
+same way. We drop the \wdSkipped{} queries whose box contains only zeros, for which the relative error is undefined.
+
+\paragraph{Metrics} We report the relative reconstruction error $\|\T{B}-\hat{\T{B}}\|_F/\|\T{B}\|_F$ and TUCKET's error
+metric $\|\T{B}-\hat{\T{B}}_A\|_F/\|\T{B}-\hat{\T{B}}_{\mathrm{ref}}\|_F-1$~\cite{qiu2024tucket}, which is $0$ when method
+$A$ is as accurate as the reference; we call it the \emph{excess error}. Latency is the time from receiving a query to
+returning its decomposition; the methods answer every query one after another in the same run, and Tucker-ALS reads the box
+from memory. For inserts, we report the time of the STITCHes and of whole inserts.
+
+\paragraph{Implementation and environment} All methods are implemented in Python with NumPy. The two STITCH versions share
+all code except the subspace steps (bases, projected start, mapping back, nested time factors), and every STITCH receives
+the same random starting factors in both versions, so that the comparison isolates the effect of \sstitch{}. As in TUCKET,
+Tucker-ALS, STITCH, and Multi-Stitch stop when the fit changes by less than $10^{-2}$ or after 20 sweeps, the threshold for
+partial hits is $\theta=0.7$, and the target rank is $10$, except $5$ on the pollutant mode of AirQuality. Every run uses one
+thread. The full-stream runs of TUCKET use a Linux virtual machine with 4 cores of an Apple silicon laptop
+processor and 6~GB of memory, up to four runs at a time; all other experiments use a Linux server with an Intel Xeon
+processor at 2.3~GHz and 7~GB of memory, two runs at a time. The two STITCH versions are always compared on the same
+machine and under the same load.
+
+\subsection{Exactness of Subspace STITCH}
 \label{sec:exp-exact}
 In 200 STITCHes with random shapes, widths and concatenation modes, the outputs of the two versions differ by at most
 $1.5\times10^{-13}$ relative to their norm, and both versions stop after the same number of sweeps. On all synthetic
@@ -90,7 +105,8 @@ $1.4\times10^{-13}$ in relative Frobenius norm between the two versions on Traff
 with the amplification of rounding by nearly tied singular values discussed in Section~\ref{sec:substitch}. The relative
 errors of the answers agree to $10^{-10}$ on all data sets, so we report one accuracy for both versions below.
 
-\subsection{Cost of STITCH and inserts (Q2)}
+\subsection{Efficiency of STITCH and Inserts}
+\label{sec:exp-cost}
 
 \begin{figure}[t]
 \centering
@@ -159,31 +175,8 @@ arithmetic; this is also why the STITCHes along mode~2 inside time leaves do not
 Supporting ranges on mode~2 has its price: the STITCHes of \ours{} take \qoBuildOurs~min, against \qoBuildTucket~s for
 TUCKET, because every time node holds $2\cdot64-1=127$ decompositions instead of one.
 
-\begin{table}[t]
-\caption{Synthetic streams ($p=4$): total STITCH time in seconds and mean relative error of the sampled stored blocks, which
-is the same for both versions, compared with Tucker-ALS on the same blocks.}
-\label{tab:synth}
-\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}rrrr|rrr|rr@{}}
-\toprule
-& & & & \multicolumn{3}{c|}{STITCH total (s)} & \multicolumn{2}{c}{Rel.\ error}\\
-$q$ & $D$ & $r$ & $T$ & usual & subsp. & spd. & ours & ALS\\
-\midrule
-\rows{sec/gen_synth.tex}
-\end{tabular}
-\end{table}
-
-\paragraph{Scaling on synthetic data} Table~\ref{tab:synth} varies $T$ and $D$. For TUCKET ($q=0$, $D=32$, $r=10$), the
-speedup grows with the length of the stream, \syTucketSpeedup$\times$ for $T$ from \syTucketT. Per insert, the usual STITCH
-takes \syTucketPerOrig~ms and grows with $\log T$, while \sstitch{} stays at \syTucketPerSub~ms, as predicted by
-Theorems~\ref{thm:insert} and~\ref{thm:insert-sub}: the amortized term $r^{2p-2}\log T$ disappears. At $T=4096$ the total
-insert time, including the Tucker-ALS of every slice, drops from \syTucketTotal{}. For \ours{} ($q=1$, $r=8$) at
-$T=\syNestedT$, the speedup grows with $D$: \syNestedByD. It is smaller than for $q=0$, because most STITCHes of \ours{} involve only short modes
-(static nodes and time nodes near the leaves), on which the basis would not be smaller and the original coordinates are
-kept. In all settings the errors of the stored blocks are within \syGap\% of those of Tucker-ALS on the same blocks.
-
-\subsection{Multi-dimensional range queries (Q3, Q4)}
+\subsection{Accuracy and Latency of Queries}
+\label{sec:exp-query}
 
 \begin{table*}[t]
 \caption{Random multi-dimensional range queries on the long real slices (30 queries per data set). Relative error
@@ -201,17 +194,6 @@ Data set & ALS & Ours & Cut & Ours & Cut & better & Ours-U & Ours-S & Cut & ALS\
 \rows{sec/gen_q1query.tex}
 \end{tabular}
 \end{table*}
-
-\begin{figure}[t]
-\centering
-\input{sec/gen_width}
-\caption{Accuracy against the width $M$ of the range of mode~2 (width query set, medians of 20 queries; the target rank is
-10). Solid: \ours{}; dashed: TUCKET-cut. The ratio is 1 when a method is as accurate as the reference Tucker-ALS on the
-box.}
-\Description{Log-log line chart. For all four data sets, the solid lines of MD-TUCKET stay close to a ratio of 1 for every
-width, while the dashed lines of TUCKET-cut rise as the width decreases, most steeply for AirQuality.}
-\label{fig:width}
-\end{figure}
 
 \paragraph{Accuracy} Table~\ref{tab:q1query} compares the answers to the random queries. \ours{} is more accurate than
 TUCKET-cut in \qoWins{} random queries; its median excess error is \qoMedOurs\%, against \qoMedCut\% for TUCKET-cut.
@@ -235,3 +217,30 @@ Tucker-ALS takes \qoLatALS~ms on average, which is \qoLatRatio$\times$ the avera
 (\qoLatRatioBig$\times$ on Traffic, USStock and KRStock, where the median over queries is \qoLatRatioMedBig$\times$). Most of this time goes into the HOSVD start on the whole box, which Tucker-ALS with TUCKET's
 settings performs as well. The latency of Tucker-ALS grows with the volume of the box, whereas that of \ours{} grows with the
 number of blocks and the side lengths of the box.
+
+\subsection{Scalability on Synthetic Streams}
+\label{sec:exp-scale}
+
+\begin{table}[t]
+\caption{Synthetic streams ($p=4$): total STITCH time in seconds and mean relative error of the sampled stored blocks, which
+is the same for both versions, compared with Tucker-ALS on the same blocks.}
+\label{tab:synth}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrr|rrr|rr@{}}
+\toprule
+& & & & \multicolumn{3}{c|}{STITCH total (s)} & \multicolumn{2}{c}{Rel.\ error}\\
+$q$ & $D$ & $r$ & $T$ & usual & subsp. & spd. & ours & ALS\\
+\midrule
+\rows{sec/gen_synth.tex}
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:synth} varies $T$ and $D$. For TUCKET ($q=0$, $D=32$, $r=10$), the
+speedup grows with the length of the stream, \syTucketSpeedup$\times$ for $T$ from \syTucketT. Per insert, the usual STITCH
+takes \syTucketPerOrig~ms and grows with $\log T$, while \sstitch{} stays at \syTucketPerSub~ms, as predicted by
+Theorems~\ref{thm:insert} and~\ref{thm:insert-sub}: the amortized term $r^{2p-2}\log T$ disappears. At $T=4096$ the total
+insert time, including the Tucker-ALS of every slice, drops from \syTucketTotal{}. For \ours{} ($q=1$, $r=8$) at
+$T=\syNestedT$, the speedup grows with $D$: \syNestedByD. It is smaller than for $q=0$, because most STITCHes of \ours{} involve only short modes
+(static nodes and time nodes near the leaves), on which the basis would not be smaller and the original coordinates are
+kept. In all settings the errors of the stored blocks are within \syGap\% of those of Tucker-ALS on the same blocks.

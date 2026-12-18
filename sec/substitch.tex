@@ -1,12 +1,12 @@
 \section{Subspace STITCH}
 \label{sec:substitch}
 
-Apart from the Tucker-ALS of new slices, the insert work of TUCKET and \ours{} is spent in STITCH. In
+In this section, we show how to compute STITCH in a small subspace. Apart from the Tucker-ALS of new slices, the insert work of TUCKET and \ours{} is spent in STITCH. In
 Eq.~\eqref{eq:stitch}, every matrix $\mat{Z}^{(n)}$ has as many rows as mode $n$ is long: $D$ for a static mode and $2^h$ for
 the time mode of a node at level $h$, and computing the singular vectors of these long matrices dominates the cost. We show
 that the same singular vectors can be obtained from matrices with at most $2r$ rows.
 
-\subsection{Every update lies in a small span}
+\subsection{Every Update Lies in a Small Span}
 For a mode $n$ that the two inputs share, let $\mathcal{S}_n$ be the space spanned by the columns of $\mat{V}^{(n)}_1$ and
 $\mat{V}^{(n)}_2$. For the concatenation mode $a$, let $\mathcal{S}_a$ be the column space of
 $\mathrm{diag}(\mat{V}^{(a)}_1,\mat{V}^{(a)}_2)$, which places the factor of each input in the rows of that input. In both
@@ -25,7 +25,45 @@ singular value lies in the column space of the matrix.
 \end{proof}
 
 \subsection{Algorithm}
-\emph{Subspace STITCH} runs the sweeps of STITCH in coordinates of these spans.
+\label{sec:substitch-alg}
+
+\begin{algorithm}[t]
+\caption{\textsc{Subspace Stitch} of two blocks adjacent along mode $a$}
+\label{alg:substitch}
+\small
+\begin{algorithmic}[1]
+\Require decompositions $(\Hc_c;\mat{V}^{(1)}_c,\dots,\mat{V}^{(p)}_c)$, $c=1,2$; concatenation mode $a$; starting
+factors $\mat{U}^{(1)}_0,\dots,\mat{U}^{(p)}_0$
+\Ensure decomposition $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$ of the concatenation; along time, the nested factor
+$\mat{S}$ instead of $\mat{U}^{(1)}$
+\For{$n=1,\dots,p$}
+  \If{$\rho_n\le\rho_{1,n}+\rho_{2,n}<\ell_n$} \Comment{a basis saves work}
+    \If{$n=a$}
+      \State $\mat{Q}_a\gets\mathrm{diag}(\mat{V}^{(a)}_1,\mat{V}^{(a)}_2)$, not formed
+      \State $\mat{R}^{(a)}_c\gets$ identity in the rows of input $c$
+    \Else
+      \State $\mat{Q}_n\mat{R}_n\gets$ thin QR of $[\mat{V}^{(n)}_1,\mat{V}^{(n)}_2]$
+      \State $\mat{R}^{(n)}_c\gets$ column block $c$ of $\mat{R}_n$
+    \EndIf
+  \Else
+    \State $\mat{Q}_n\gets\mat{I}$; $\mat{R}^{(n)}_c\gets\mat{V}^{(n)}_c$ \Comment{original coordinates}
+  \EndIf
+  \State $\tilde{\mat{U}}^{(n)}_0\gets\mat{Q}_n^\top\mat{U}^{(n)}_0$ \Comment{projected start}
+\EndFor
+\State $(\G;\tilde{\mat{U}}^{(1)},\dots,\tilde{\mat{U}}^{(p)})\gets\textsc{Stitch}_a$ of the small inputs
+$(\Hc_c;\mat{R}^{(1)}_c,\dots,\mat{R}^{(p)}_c)$, $c=1,2$, from $\tilde{\mat{U}}^{(1)}_0,\dots,\tilde{\mat{U}}^{(p)}_0$
+\For{$n=1,\dots,p$}
+  \If{$n=a$ is the time mode}
+    \State $\mat{S}\gets\tilde{\mat{U}}^{(1)}$ \Comment{nested time factor (Section~\ref{sec:nested})}
+  \Else
+    \State $\mat{U}^{(n)}\gets\mat{Q}_n\tilde{\mat{U}}^{(n)}$ \Comment{block by block if $n=a$}
+  \EndIf
+\EndFor
+\State \Return $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$
+\end{algorithmic}
+\end{algorithm}
+
+\emph{Subspace STITCH} (Algorithm~\ref{alg:substitch}) runs the sweeps of STITCH in coordinates of these spans.
 \begin{enumerate}
   \item \textbf{Bases.} For a shared mode $n$, a thin QR factorization $[\mat{V}^{(n)}_1,\mat{V}^{(n)}_2]=\mat{Q}_n\mat{R}_n$
         gives a matrix $\mat{Q}_n$ with orthonormal columns that span $\mathcal{S}_n$ (or a larger space if the columns are
@@ -89,7 +127,7 @@ two versions may choose differently. In floating-point arithmetic, a small gap
 between the $\rho_n$-th and the $(\rho_n+1)$-th singular value makes the selected subspace sensitive to rounding; we measure
 the resulting differences in Section~\ref{sec:exp-exact}.
 
-\subsection{Nested time factors}
+\subsection{Nested Time Factors}
 \label{sec:nested}
 On the time mode, the factor of a node $v$ is $\mathrm{diag}(\mat{U}_{\mathrm{L}},\mat{U}_{\mathrm{R}})\,\mat{S}_v$, where
 $\mat{U}_{\mathrm{L}}$ and $\mat{U}_{\mathrm{R}}$ are the time factors of its left and right child and $\mat{S}_v$ has at most

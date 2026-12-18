@@ -1,7 +1,32 @@
-\section{\ours{}}
-\label{sec:method}
+\section{\ours{}: Data Structure Design}
+\label{sec:design}
 
-\subsection{Data structure}
+In this section, we present the design of \ours{}. We first discuss the challenges of multi-dimensional range queries and
+our key ideas (Section~\ref{sec:challenges}), and then describe the data structure (Section~\ref{sec:nested-trees}).
+
+\subsection{Challenges and Key Ideas}
+\label{sec:challenges}
+
+\paragraph{Accuracy on narrow ranges} A decomposition fitted to a whole mode represents a narrow range of that mode poorly:
+the rows of its factor that belong to the range need not span the dominant directions of the range
+(Figure~\ref{fig:width}). TUCKET avoids this problem along time by recursion: a time range is covered by nodes that lie
+inside it, apart from a few partial hits that overlap it by at least a fraction $\theta$. \emph{Key idea:} we apply the same
+recursion to every query mode. A segment tree over the indices of the mode covers any range by $O(\log M)$ canonical pieces,
+and \ours{} stores a decomposition of every block formed by a time node and one piece per query mode.
+
+\paragraph{Query latency} Forming the queried box, or even its blocks, from their decompositions would cost time
+proportional to the volume of the box, and a query has $O(\log L\log^qM)$ blocks. \emph{Key idea:} we combine the stored decompositions
+by a block-form HOOI over the grid of blocks, which generalizes STITCH from two blocks to many and uses only the factors
+and cores of the blocks (Section~\ref{sec:ops}).
+
+\paragraph{Insert cost} Storing a decomposition for every combination of nodes multiplies the work of an insert by roughly
+$D^q$, and every STITCH of TUCKET computes singular vectors of matrices with one row per index of a mode, up to one row per
+time step on the time mode. \emph{Key idea:} we show that STITCH can run in the span of the factors of its inputs, which has
+dimension at most $2r$ on every mode, without changing its result, and that time factors can be stored in nested form
+(Section~\ref{sec:substitch}).
+
+\subsection{Nested Segment Trees}
+\label{sec:nested-trees}
 \ours{} keeps TUCKET's stream segment tree over time. In addition, for every query mode $n\in\Qset$ it fixes a complete
 segment tree over the indices $[0,D_n)$ of the mode: the root covers $[0,D_n)$, and a node covering $[lo,hi)$ with
 $hi-lo>1$ has the children $[lo,mid)$ and $[mid,hi)$ with $mid=\lfloor(lo+hi)/2\rfloor$. Such a tree has $2D_n-1$ nodes, and
@@ -10,25 +35,95 @@ time node $v$ stores, for every combination $u$, a Tucker decomposition of
 \[
 \X\big[\sigma_v{:}\tau_v,\;(\mathrm{range}(u_n))_{n\in\Qset},\;(\,{:}\,)_{n\in\Nset}\big],
 \]
-that is, $\prod_{n\in\Qset}(2D_n-1)$ decompositions per time node. For $q=0$ the only combination is the empty one, and
-\ours{} coincides with TUCKET.
+that is, $\prod_{n\in\Qset}(2D_n-1)$ decompositions per time node. We denote this decomposition by $\mathrm{dec}(v,u)$.
+Figure~\ref{fig:structure} shows the decompositions stored
+at one time node for $q=1$. For $q=0$ the only combination is the empty one, and \ours{} coincides with TUCKET.
 
-\subsection{Insert}
-When the slice $\X_t$ arrives, \ours{} performs four steps.
-\begin{enumerate}
-  \item It creates the time leaf of $t$, as TUCKET does.
-  \item It decomposes every \emph{static leaf} of the new time leaf, that is, every combination of single indices on the
-        query modes, by Tucker-ALS on a block with one time step, one index on every query mode, and all indices of the
-        other modes ($D^q$ decompositions).
-  \item It builds every other combination $u$ of the new time leaf, in order of increasing size, by one STITCH along the
-        first query mode (in a fixed order of $\Qset$) on which $u$ has a non-leaf node; the two inputs are the combinations
-        in which that node is replaced by its two children.
-  \item Whenever a time node is completed, it STITCHes the decompositions of the two children along time, separately for
-        every combination.
-\end{enumerate}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.8cm,y=0.55cm,font=\tiny,
+    tn/.style={circle,draw,inner sep=0pt,minimum size=4pt,fill=white},
+    sn/.style={rectangle,draw,inner sep=1.2pt,minimum height=7pt,fill=white},
+    hit/.style={fill=blue!30,draw=blue!60!black,line width=0.6pt}]
+  % stream segment tree over time [0,8)
+  \foreach \x in {0,...,7} \node[tn] (t0\x) at (\x+0.5,0) {};
+  \foreach \x/\a/\b in {0/0/1,1/2/3,2/4/5,3/6/7} {
+    \node[tn] (t1\x) at (2*\x+1,1) {};
+    \draw (t1\x) -- (t0\a); \draw (t1\x) -- (t0\b);
+  }
+  \node[tn] (t20) at (2,2) {}; \node[tn,hit] (t21) at (6,2) {};
+  \draw (t20) -- (t10); \draw (t20) -- (t11); \draw (t21) -- (t12); \draw (t21) -- (t13);
+  \node[tn] (t3) at (4,3) {}; \draw (t3) -- (t20); \draw (t3) -- (t21);
+  \node[anchor=west] at (t21.east) {$[4,8)$};
+  \node[anchor=west] at (t3.east) {$[0,8)$};
+  \node[anchor=east,align=right] at (-0.05,1.5) {stream segment\\tree (time)};
+  % static segment tree over mode 2 stored at time node [4,8)
+  \begin{scope}[yshift=-3.3cm]
+    \foreach \x in {0,...,7} \node[sn] (s0\x) at (\x+0.5,0) {$[\x,\the\numexpr\x+1\relax)$};
+    \foreach \x/\a/\b in {0/0/1,1/2/3,2/4/5,3/6/7} {
+      \node[sn] (s1\x) at (2*\x+1,1.25) {$[\the\numexpr2*\x\relax,\the\numexpr2*\x+2\relax)$};
+      \draw (s1\x) -- (s0\a); \draw (s1\x) -- (s0\b);
+    }
+    \node[sn] (s20) at (2,2.5) {$[0,4)$}; \node[sn] (s21) at (6,2.5) {$[4,8)$};
+    \draw (s20) -- (s10); \draw (s20) -- (s11); \draw (s21) -- (s12); \draw (s21) -- (s13);
+    \node[sn] (s3) at (4,3.75) {$[0,8)$}; \draw (s3) -- (s20); \draw (s3) -- (s21);
+    \node[sn,hit] at (s01) {$[1,2)$}; \node[sn,hit] at (s11) {$[2,4)$}; \node[sn,hit] at (s12) {$[4,6)$};
+    \node[anchor=east,align=right] at (-0.05,1.9) {segment tree\\(mode 2)};
+    \draw[dashed,rounded corners=3pt,gray] (-0.05,-0.55) rectangle (8.05,4.3);
+    \coordinate (boxNW) at (-0.05,4.3); \coordinate (boxNE) at (8.05,4.3);
+  \end{scope}
+  \draw[dashed,gray] (t21) -- (boxNE);
+  \draw[dashed,gray] (t21) -- (boxNW);
+\end{tikzpicture}
+\caption{Decompositions stored by \ours{} at the time node $[4,8)$ for one query mode with $D=8$ indices. Every node $[i,j)$
+of the segment tree of mode $2$ holds a Tucker decomposition of $\X[4{:}8,\,i{:}j,\,:\,]$, so the time node stores
+$2D-1=15$ decompositions. For the query of Figure~\ref{fig:query}, the hit $[4,8)$ contributes the three shaded nodes.}
+\Description{Top: a binary stream segment tree over eight time steps, with the node [4,8) highlighted. Bottom, connected
+to it by dashed lines: a complete segment tree over the eight indices of mode 2, whose 15 nodes are labeled with their index
+ranges; the nodes [1,2), [2,4) and [4,6) are shaded.}
+\label{fig:structure}
+\end{figure}
+
+\section{\ours{}: Operations}
+\label{sec:ops}
+
+In this section, we describe how \ours{} answers queries (Section~\ref{sec:query}) and processes stream updates
+(Section~\ref{sec:insert}).
 
 \subsection{Query}
-A query $[T_s,T_e)$, $[a_n,b_n)_{n\in\Qset}$ is answered in four steps.
+\label{sec:query}
+
+\begin{algorithm}[t]
+\caption{\textsc{Query}: answering a multi-dimensional range query}
+\label{alg:query}
+\small
+\begin{algorithmic}[1]
+\Require \ours{} over $\X_0,\dots,\X_{T-1}$; time range $[T_s,T_e)$; index ranges $[a_n,b_n)$ for $n\in\Qset$
+\Ensure Tucker decomposition $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$ of the box $\T{B}$
+\State $\mathcal{H}\gets\textsc{Recall}(T_s,T_e)$ \Comment{time hit set~\cite{qiu2024tucket}}
+\For{$n\in\Qset$}
+  \State $\mathcal{P}_n\gets$ canonical pieces of $[a_n,b_n)$ in the segment tree of mode $n$
+\EndFor
+\State $\mathcal{B}\gets$ blocks $(v,u)$ with $v\in\mathcal{H}$ and $u\in\prod_{n\in\Qset}\mathcal{P}_n$
+\For{$b=(v,u)\in\mathcal{B}$}
+  \State $(\Hc_b;\mat{V}^{(1)}_b,\dots,\mat{V}^{(p)}_b)\gets\mathrm{dec}(v,u)$ \Comment{stored decomposition}
+  \If{$v$ is a partial hit}
+    \State cut $\mat{V}^{(1)}_b$ to $[T_s,T_e)$ by QR, as in TUCKET
+  \EndIf
+\EndFor
+\State initialize $\mat{U}^{(1)},\dots,\mat{U}^{(p)}$ randomly
+\Repeat \Comment{Multi-Stitch}
+  \For{$n=1,\dots,p$}
+    \State compute $\mat{Z}^{(n)}_{[j]}$ for every segment $j$ of mode $n$ by Eq.~\eqref{eq:multistitch}
+    \State $\mat{U}^{(n)}\gets$ leading $\rho_n$ left singular vectors of $\big[\mat{Z}^{(n)}_{[j]}\big]_j$
+  \EndFor
+  \State $\G\gets\sum_{b\in\mathcal{B}}\Hc_b\times_1\mat{W}^{(1)}_b\times_2\cdots\times_p\mat{W}^{(p)}_b$
+\Until{the fit changes by less than the tolerance, or after the maximum number of sweeps}
+\State \Return $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:query} answers a query $[T_s,T_e)$, $[a_n,b_n)_{n\in\Qset}$ in four steps.
 \begin{enumerate}
   \item RECALL returns the time hit set: $O(\log L)$ complete nodes, of which $O(1)$ are partial hits~\cite{qiu2024tucket}.
   \item Every range $[a_n,b_n)$ is split into its canonical pieces in the segment tree of mode $n$: at most two nodes per
@@ -50,3 +145,46 @@ A query $[T_s,T_e)$, $[a_n,b_n)_{n\in\Qset}$ is answered in four steps.
 \end{enumerate}
 Since every block is represented by a decomposition fitted to that block, no stored decomposition is cut along a query
 mode.
+
+\subsection{Insert}
+\label{sec:insert}
+
+\begin{algorithm}[t]
+\caption{\textsc{Append}: inserting the slice $\X_t$}
+\label{alg:append}
+\small
+\begin{algorithmic}[1]
+\Require \ours{} over $\X_0,\dots,\X_{t-1}$; new slice $\X_t$
+\State create the time leaf $v_t$ of $t$, as in TUCKET
+\For{every combination $u$ of single indices} \Comment{static leaves}
+  \State $\mathrm{dec}(v_t,u)\gets\textsc{TuckerALS}\big(\X[t,u]\big)$
+\EndFor
+\For{every other combination $u$, by increasing size}
+  \State $n\gets$ first query mode on which $u_n$ is not a leaf
+  \State $u',u''\gets u$ with $u_n$ replaced by its two children
+  \State $\mathrm{dec}(v_t,u)\gets\textsc{Stitch}_n\big(\mathrm{dec}(v_t,u'),\mathrm{dec}(v_t,u'')\big)$
+\EndFor
+\For{every time node $w$ completed by $t$, bottom-up}
+  \For{every combination $u$}
+    \State $\mathrm{dec}(w,u)\gets\textsc{Stitch}_1\big(\mathrm{dec}(w_{\mathrm{L}},u),\mathrm{dec}(w_{\mathrm{R}},u)\big)$
+  \EndFor
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+When the slice $\X_t$ arrives, \ours{} performs the four steps of Algorithm~\ref{alg:append}. There, $\X[t,u]$ denotes the
+block of $\X_t$ that the combination $u$ selects, $w_{\mathrm{L}}$ and $w_{\mathrm{R}}$ the children of a time node $w$, and
+$\textsc{Stitch}_n$ a STITCH along mode $n$.
+\begin{enumerate}
+  \item It creates the time leaf of $t$, as TUCKET does.
+  \item It decomposes every \emph{static leaf} of the new time leaf, that is, every combination of single indices on the
+        query modes, by Tucker-ALS on a block with one time step, one index on every query mode, and all indices of the
+        other modes ($D^q$ decompositions).
+  \item It builds every other combination $u$ of the new time leaf, in order of increasing size, by one STITCH along the
+        first query mode (in a fixed order of $\Qset$) on which $u$ has a non-leaf node; the two inputs are the combinations
+        in which that node is replaced by its two children.
+  \item Whenever a time node is completed, it STITCHes the decompositions of the two children along time, separately for
+        every combination.
+\end{enumerate}
+Either the usual STITCH or \sstitch{} (Section~\ref{sec:substitch}) can be used in steps~3 and~4; under the condition of
+Theorem~\ref{thm:exact}, both store the same decompositions.

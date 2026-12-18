@@ -224,8 +224,10 @@ fig = r"""\begin{tikzpicture}
 \begin{axis}[width=\columnwidth,height=0.6\columnwidth,xmode=log,log basis x=2,ymode=log,
   xlabel={width $M$ of the range of mode 2},ylabel={error / error of Tucker-ALS},xtick={2,4,8,16,32,64},
   xticklabels={2,4,8,16,32,64},tick label style={font=\scriptsize},label style={font=\scriptsize},
-  legend style={font=\tiny,at={(0.98,0.98)},anchor=north east},legend cell align=left]
+  legend style={font=\tiny,at={(0.98,0.95)},anchor=north east,row sep=-1pt},legend cell align=left]
 %s
+\addlegendimage{black,mark=*,mark size=1.2pt}\addlegendentry{\ours{} (ours)}
+\addlegendimage{black,dashed,mark=o,mark size=1.2pt}\addlegendentry{TUCKET-cut}
 \end{axis}
 \end{tikzpicture}
 """ % '\n'.join(plots)

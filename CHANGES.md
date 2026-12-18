@@ -63,3 +63,26 @@
 - PDFs compiled in Claude's environment use Computer Modern because the template's fonts (libertine, newtx,
   inconsolata) are not installed there. Compile on Overleaf (pdfLaTeX) to get the template's look.
 - Added README.md and .gitignore for the GitHub repository / Overleaf sync.
+
+## Restructured after earlier PVLDB papers (2026-12-18)
+Model: TUCKET (PVLDB 17(13), 2024), the paper this work extends, plus the VLDB 2027 call for papers. The call asks
+algorithmic regular papers for "precise pseudocode" and allows 12 pages excluding references.
+- Abstract opens with the research question, as in TUCKET.
+- Figure 1 (page 1): accuracy against the width of the queried range (the former width figure, with a legend for the two
+  line styles).
+- Table 1 (page 2): comparison of Tucker-ALS, TUCKET, TUCKET + subspace STITCH, MD-TUCKET and MD-TUCKET + subspace STITCH
+  in functionality, time per query and amortized time per insert (p, q constant; derived from Section 7 and TUCKET's
+  Prop. 6.1/6.3). Table 2: nomenclature, moved to the introduction and extended.
+- Introduction ends with the research question and a contributions list (Problem, Data structure, Subspace STITCH,
+  Theoretical guarantees, Empirical evaluation).
+- Section 3: problem statement (Problem 1) and Figure 2 (a query box and its canonical blocks).
+- Section 4 "MD-TUCKET: Data Structure Design": new subsection Challenges and Key Ideas; Nested Segment Trees with
+  Figure 3 (decompositions stored at one time node).
+- Section 5 "MD-TUCKET: Operations": Algorithm 1 (Query with Multi-Stitch), Algorithm 2 (Append).
+- Section 6: Algorithm 3 (Subspace STITCH).
+- Section 7 renamed "Theoretical Analysis"; theorems named; acmart's own theorem environments (numbered within sections,
+  as in TUCKET).
+- Section 8 "Experimental Evaluation": summary of findings (i)-(v); Experimental Settings split into Datasets, Baselines,
+  Workloads, Metrics, Implementation and environment; subsections Exactness, Efficiency of STITCH and Inserts, Accuracy and
+  Latency of Queries, Scalability on Synthetic Streams.
+- Section 10 renamed "Conclusion and Future Work". No result or number changed.

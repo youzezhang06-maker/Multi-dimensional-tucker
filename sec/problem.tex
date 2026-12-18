@@ -1,10 +1,12 @@
 \section{Problem Definition}
 \label{sec:problem}
 
-Let $\Qset\subseteq\{2,\dots,p\}$ be the set of \emph{query modes}, $q=|\Qset|$, and let $\Nset=\{2,\dots,p\}\setminus\Qset$ be
+In this section, we define multi-dimensional range queries and the problem that \ours{} solves. Let
+$\Qset\subseteq\{2,\dots,p\}$ be the set of \emph{query modes}, $q=|\Qset|$, and let $\Nset=\{2,\dots,p\}\setminus\Qset$ be
 the static modes that are always taken in full.
 
 \begin{definition}[Multi-dimensional range query]
+\label{def:query}
 A query on the stream $\X_0,\dots,\X_{T-1}$ consists of a time range $[T_s,T_e)$ and an index range $[a_n,b_n)$ for every
 query mode $n\in\Qset$. Its answer is a Tucker decomposition with target rank $r$ of the box
 \[
@@ -12,33 +14,59 @@ query mode $n\in\Qset$. Its answer is a Tucker decomposition with target rank $r
 \]
 \end{definition}
 
-The answer should be about as accurate as Tucker-ALS on $\T{B}$. Its latency should grow at most with the side lengths of
-$\T{B}$, not with its volume, and appending a time step should remain cheap. For $q=0$ the problem is exactly the one solved
-by TUCKET.
+Figure~\ref{fig:query} shows a query with one query mode. For $q=0$, a multi-dimensional range query is a range query of
+TUCKET.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=0.40cm,y=0.27cm,font=\scriptsize]
+  \foreach \ta/\tb [count=\ti] in {3/4,4/8,8/12,12/13}{
+    \foreach \ia/\ib [count=\ii] in {1/2,2/4,4/6}{
+      \pgfmathtruncatemacro{\parity}{mod(\ti+\ii,2)}
+      \ifnum\parity=0 \def\blockfill{blue!10}\else\def\blockfill{blue!30}\fi
+      \fill[\blockfill] (\ta,\ia) rectangle (\tb,\ib);
+    }
+  }
+  \draw[gray!50,line width=0.2pt] (0,0) grid (16,8);
+  \foreach \ta/\tb in {3/4,4/8,8/12,12/13}{
+    \foreach \ia/\ib in {1/2,2/4,4/6}{
+      \draw[blue!60!black,line width=0.6pt] (\ta,\ia) rectangle (\tb,\ib);
+    }
+  }
+  \draw[line width=1.1pt] (3,1) rectangle (13,6);
+  \draw (0,0) rectangle (16,8);
+  \foreach \ta/\tb in {3/4,4/8,8/12,12/13}{
+    \draw[decorate,decoration={brace,mirror,amplitude=2pt}] (\ta+0.08,-0.35) -- (\tb-0.08,-0.35)
+      node[midway,below=1.5pt,font=\tiny] {$[\ta,\tb)$};
+  }
+  \foreach \ia/\ib in {1/2,2/4,4/6}{
+    \draw[decorate,decoration={brace,amplitude=2pt}] (-0.25,\ia+0.08) -- (-0.25,\ib-0.08)
+      node[midway,left=1.5pt,font=\tiny] {$[\ia,\ib)$};
+  }
+  \node[anchor=south,font=\tiny] at (8,8.15) {query box $\T{B}=\X[3{:}13,\,1{:}6,\,:\,]$, covered by $4\times3$ blocks};
+  \node[anchor=north] at (8,-2.9) {time (hit set of TUCKET for $[3,13)$)};
+  \node[rotate=90,anchor=south] at (-3.3,4) {mode 2 (pieces of $[1,6)$)};
+\end{tikzpicture}
+\caption{A multi-dimensional range query with one query mode (mode $3$ is taken in full). The time range is covered by
+TUCKET's hit set, the range of mode $2$ by its canonical pieces in a segment tree, and the box by the $4\times3$ blocks that
+combine them.}
+\Description{A grid of 16 time steps by 8 indices of mode 2. A box covering time steps 3 to 12 and indices 1 to 5 is
+outlined and divided into 12 shaded blocks: four time ranges [3,4), [4,8), [8,12), [12,13) times three index ranges [1,2),
+[2,4), [4,6).}
+\label{fig:query}
+\end{figure}
+
+The answer should be about as accurate as Tucker-ALS on $\T{B}$, its latency should grow with the side lengths of $\T{B}$
+rather than with its volume, and appending a time step should remain cheap. We therefore study the following problem.
+
+\begin{problem}[Multi-dimensional range queries over a tensor stream]
+Given a tensor time series $\X_0,\X_1,\ldots$ that grows by one slice at a time and a set $\Qset$ of query modes, maintain a
+data structure that (i) supports appending a slice at an amortized cost that grows at most logarithmically with the length
+$T$ of the stream, and (ii) answers every multi-dimensional range query with an accuracy close to that of Tucker-ALS on the
+queried box $\T{B}$ and a latency that grows with the side lengths of $\T{B}$ rather than with its volume.
+\end{problem}
 
 \paragraph{Notation for the analysis} Table~\ref{tab:notation} lists the quantities used in our bounds. As in
 TUCKET~\cite{qiu2024tucket}, we state the bounds with one size $D$ for all static modes (in general, the largest static
 mode size) and one target rank $r$. We assume that $p$ and the number of HOOI sweeps are constants, that $r\le D$, and that
 logarithms are base $2$.
-
-\begin{table}[t]
-\caption{Notation.}
-\label{tab:notation}
-\small
-\begin{tabular}{@{}lp{0.82\columnwidth}@{}}
-\toprule
-Symbol & Meaning\\
-\midrule
-$p$ & number of modes; mode $1$ is time\\
-$q$ & number of query modes ($|\Qset|$); the other $p-1-q$ static modes are taken in full\\
-$D$ & size of a static mode (the largest one, if they differ)\\
-$r$ & target rank\\
-$\ell_n$, $\rho_n$ & length and width of a decomposition on mode $n$, $\rho_n\le\min(r,\ell_n)$\\
-$T$ & current length of the stream\\
-$L$ & length of the queried time range\\
-$M$ & upper bound on the length of the queried range of every query mode\\
-$h$ & level of a time node; a node at level $h$ covers $2^h$ time steps\\
-$\theta$ & threshold for partial hits ($0.7$ as in TUCKET)\\
-\bottomrule
-\end{tabular}
-\end{table}
