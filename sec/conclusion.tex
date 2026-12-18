@@ -1,0 +1,18 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We studied multi-dimensional range queries of Tucker decomposition over tensor time series, which restrict the time mode
+and any chosen set of non-temporal modes. \ours{} nests complete segment trees over the query modes inside TUCKET's stream
+segment tree, so that every queried box is covered by blocks with their own decompositions, and it combines these blocks with
+a block-form HOOI. We showed that STITCH can run in the span of the factors of its inputs and returns the same
+decomposition whenever the selected singular subspaces are unique. This \sstitch{} removes the term with $\log T$ from the
+amortized insert cost and the term linear in $T$ from the worst-case insert cost of both TUCKET and \ours{}, lowers the
+power of $r$ in the other terms, and leaves the query cost unchanged. On four real tensor streams, it reduced the total
+STITCH time of TUCKET by \qzStitch$\times$ (the total insert time by \qzInsert$\times$) and the slowest insert of \ours{} by
+\qoInsMax$\times$, while the total STITCH time of building \ours{} hardly changed (\qoBuild$\times$) in our Python
+prototype. The
+answers of \ours{} were more accurate than those obtained by cutting TUCKET's decompositions in all tested ranges narrower
+than the mode, and they were computed \qoLatRatioBig$\times$ faster than by Tucker-ALS on the three larger data sets.
+Remaining directions are a compiled implementation, in which the many small STITCHes of \ours{} would no longer be dominated
+by the overhead of a call; lowering the factor $D^q$ of the insert cost, for example by building rarely used combinations
+lazily; and query modes without a natural order of indices.

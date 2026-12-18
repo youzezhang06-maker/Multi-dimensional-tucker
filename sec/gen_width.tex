@@ -1,0 +1,19 @@
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth,height=0.6\columnwidth,xmode=log,log basis x=2,ymode=log,
+  xlabel={width $M$ of the range of mode 2},ylabel={error / error of Tucker-ALS},xtick={2,4,8,16,32,64},
+  xticklabels={2,4,8,16,32,64},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  legend style={font=\tiny,at={(0.98,0.98)},anchor=north east},legend cell align=left]
+\addplot[blue,mark=*,mark size=1.2pt] coordinates {(2,1.0524) (4,1.0146) (8,1) (16,1.0549) (32,1.0564) (64,1.0759)};
+\addlegendentry{AirQuality}
+\addplot[blue,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,5727.5) (4,191.7) (8,2.7538) (16,1.536) (32,1.1955) (64,1.0785)};
+\addplot[red!80!black,mark=*,mark size=1.2pt] coordinates {(2,1.0615) (4,1.0388) (8,1.0125) (16,1.0179) (32,1.0204) (64,1.0535)};
+\addlegendentry{Traffic}
+\addplot[red!80!black,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,1.9898) (4,1.8543) (8,1.6543) (16,1.3648) (32,1.1288) (64,1.0509)};
+\addplot[green!50!black,mark=*,mark size=1.2pt] coordinates {(2,1.0439) (4,1.0231) (8,1.0121) (16,1.0218) (32,1.018) (64,1.0265)};
+\addlegendentry{USStock}
+\addplot[green!50!black,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,1.7386) (4,1.4395) (8,1.248) (16,1.1098) (32,1.0487) (64,1.0259)};
+\addplot[orange!90!black,mark=*,mark size=1.2pt] coordinates {(2,1.0385) (4,1.0441) (8,1.0178) (16,1.02) (32,1.023) (64,1.0236)};
+\addlegendentry{KRStock}
+\addplot[orange!90!black,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,1.6811) (4,1.3752) (8,1.2192) (16,1.1327) (32,1.0598) (64,1.0234)};
+\end{axis}
+\end{tikzpicture}

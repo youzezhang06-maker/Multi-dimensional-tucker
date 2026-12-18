@@ -1,0 +1,52 @@
+\section{\ours{}}
+\label{sec:method}
+
+\subsection{Data structure}
+\ours{} keeps TUCKET's stream segment tree over time. In addition, for every query mode $n\in\Qset$ it fixes a complete
+segment tree over the indices $[0,D_n)$ of the mode: the root covers $[0,D_n)$, and a node covering $[lo,hi)$ with
+$hi-lo>1$ has the children $[lo,mid)$ and $[mid,hi)$ with $mid=\lfloor(lo+hi)/2\rfloor$. Such a tree has $2D_n-1$ nodes, and
+its leaves are single indices. A \emph{combination} $u=(u_n)_{n\in\Qset}$ chooses one node $u_n$ of every such tree. Every
+time node $v$ stores, for every combination $u$, a Tucker decomposition of
+\[
+\X\big[\sigma_v{:}\tau_v,\;(\mathrm{range}(u_n))_{n\in\Qset},\;(\,{:}\,)_{n\in\Nset}\big],
+\]
+that is, $\prod_{n\in\Qset}(2D_n-1)$ decompositions per time node. For $q=0$ the only combination is the empty one, and
+\ours{} coincides with TUCKET.
+
+\subsection{Insert}
+When the slice $\X_t$ arrives, \ours{} performs four steps.
+\begin{enumerate}
+  \item It creates the time leaf of $t$, as TUCKET does.
+  \item It decomposes every \emph{static leaf} of the new time leaf, that is, every combination of single indices on the
+        query modes, by Tucker-ALS on a block with one time step, one index on every query mode, and all indices of the
+        other modes ($D^q$ decompositions).
+  \item It builds every other combination $u$ of the new time leaf, in order of increasing size, by one STITCH along the
+        first query mode (in a fixed order of $\Qset$) on which $u$ has a non-leaf node; the two inputs are the combinations
+        in which that node is replaced by its two children.
+  \item Whenever a time node is completed, it STITCHes the decompositions of the two children along time, separately for
+        every combination.
+\end{enumerate}
+
+\subsection{Query}
+A query $[T_s,T_e)$, $[a_n,b_n)_{n\in\Qset}$ is answered in four steps.
+\begin{enumerate}
+  \item RECALL returns the time hit set: $O(\log L)$ complete nodes, of which $O(1)$ are partial hits~\cite{qiu2024tucket}.
+  \item Every range $[a_n,b_n)$ is split into its canonical pieces in the segment tree of mode $n$: at most two nodes per
+        level, $O(\log M)$ pieces in total.
+  \item A \emph{block} consists of one hit and one piece of every query mode. There are $O(\log L\log^qM)$ blocks, and each
+        of them has a stored decomposition; partial hits are cut along time as in TUCKET.
+  \item \emph{Multi-Stitch} combines the decompositions of all blocks by a block-form HOOI over the grid of blocks. Along
+        every mode, the blocks define \emph{segments}: the time ranges of the hits, the pieces of every query mode, and a
+        single segment for every mode taken in full. When Multi-Stitch updates mode $n$, it computes for every segment $j$ of
+        mode $n$
+        \begin{equation}
+        \label{eq:multistitch}
+        \mat{Z}^{(n)}_{[j]}=\textstyle\sum_{b:\,j_n(b)=j}\mat{V}^{(n)}_b\,\unf_n\big(\Hc_b\times_{m\ne n}\mat{W}^{(m)}_b\big),
+        \end{equation}
+        with $\mat{W}^{(m)}_b=\mat{U}^{(m)}_{[j_m(b)]}{}^{\!\top}\mat{V}^{(m)}_b$, where $j_m(b)$ is the segment of block $b$
+        on mode $m$ and $\mat{U}^{(m)}_{[j]}$ the rows of $\mat{U}^{(m)}$ in segment $j$. It stacks the $\mat{Z}^{(n)}_{[j]}$ of
+        all segments into $\mat{Z}^{(n)}$ and sets $\mat{U}^{(n)}$ to its leading left singular vectors. The box itself is
+        never formed.
+\end{enumerate}
+Since every block is represented by a decomposition fitted to that block, no stored decomposition is cut along a query
+mode.

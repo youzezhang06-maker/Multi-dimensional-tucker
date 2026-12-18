@@ -1,0 +1,63 @@
+\section{Introduction}
+
+A tensor time series records several attributes over time, for example the concentrations of several pollutants at
+hundreds of monitoring stations, the traffic volumes measured by many sensors, or dozens of indicators of thousands of
+stocks.
+Tucker decomposition~\cite{tucker1966,kolda2009tensor} summarizes such a tensor by one factor matrix per mode and a small
+core tensor, and these latent factors are used for clustering, anomaly detection, and comparisons across periods. A common
+need is the Tucker decomposition of a \emph{range} of the data, for example of one month. Decomposing every requested range
+from scratch is expensive, so recent work preprocesses the stream into blocks whose decompositions are combined at query
+time~\cite{jang2018zoomsvd,jang2021zoomtucker}. TUCKET~\cite{qiu2024tucket} organizes these blocks in a \emph{stream
+segment tree}: any time range of length $L$ is covered by $O(\log L)$ tree nodes, whose decompositions are merged by a
+block-form higher-order orthogonal iteration (HOOI) called STITCH, and appending a time step modifies amortized $O(1)$
+nodes.
+
+All of these structures restrict the data only along time; every non-temporal mode is always taken in full. Many
+questions, however, also concern a subset of the non-temporal indices. An environmental scientist may want the pollution
+patterns of the stations of one region during one month, an analyst the factors of one sector of stocks over a quarter,
+and a traffic engineer the sensors along one corridor during a holiday. We call such a request a \emph{multi-dimensional
+range query}: a time range together with an index range on each of a chosen set of non-temporal \emph{query modes}. We
+assume that the order of the indices of a query mode is meaningful (for example, stations ordered by region and stocks by
+sector), so that the groups of interest are contiguous ranges.
+
+Two simple answers exist, and neither is satisfactory. Running Tucker-ALS on the queried box is accurate, but every sweep
+touches all entries of the box. Alternatively, TUCKET can answer the time range and then cut every stored decomposition to
+the requested rows of the query modes. Such a cut represents the requested part only through factors that were fitted to
+the whole mode. TUCKET applies a cut of this kind along time only to nodes that overlap the queried range by at least a
+fraction $\theta=0.7$ of their length~\cite{qiu2024tucket}; along a query mode, the kept fraction is the length of the range
+divided by the size of the mode and can be arbitrarily small. Our experiments confirm that the error of such cuts grows
+quickly as the range becomes narrower (Section~\ref{sec:exp}).
+
+\paragraph{Our approach} We present \ours{}, a data structure for multi-dimensional range queries over a tensor stream. For
+every query mode, \ours{} fixes a complete segment tree~\cite{deberg2008cg} over the indices of the mode, and every node of
+TUCKET's stream segment tree stores one Tucker decomposition for every \emph{combination} of segment-tree nodes, one node per
+query mode. A query is split into its canonical pieces in every dimension, and the stored decompositions of the resulting
+blocks are combined by a block-form HOOI over the grid of blocks. Every block is thus represented by a decomposition that was
+fitted to that block, which keeps narrow ranges accurate.
+
+Storing every combination makes inserts more expensive, by a factor of roughly $D^q$ for $q$ query modes of size $D$. We
+analyze this cost by adding up the cost of every STITCH with the true widths of its inputs, rather than charging every STITCH
+the cost of the largest one. We then observe that STITCH itself does more work than necessary: every factor of its result
+lies in the span of the factors of its two inputs on that mode, a space of dimension at most $2r$. Running all HOOI sweeps in
+these spans gives the same decomposition (under a mild uniqueness condition) without ever forming a long matrix, and the
+time factors never need to be formed during inserts.
+
+\paragraph{Contributions} In summary, we make the following contributions.
+\begin{itemize}
+  \item \textbf{Problem.} We formulate multi-dimensional range queries of Tucker decomposition over tensor time series
+        (Section~\ref{sec:problem}).
+  \item \textbf{Data structure.} We present \ours{}, which nests segment trees over the query modes inside TUCKET's stream
+        segment tree, together with its insert and query algorithms (Section~\ref{sec:method}).
+  \item \textbf{STITCH in a small subspace.} We prove that STITCH can be computed in the span of the factors of its inputs
+        with the same output whenever the selected singular subspaces are unique, and we represent time factors by small
+        transfer matrices (Section~\ref{sec:substitch}).
+  \item \textbf{Analysis.} We derive the query cost and the amortized and worst-case insert costs of \ours{} with the true
+        widths of all decompositions (Section~\ref{sec:complexity}). With \sstitch{}, the amortized insert cost no longer
+        depends on $T$, the worst-case insert cost no longer grows linearly with $T$, and the powers of $r$ in the other
+        insert terms drop from $2p-2-q$ and $2p-3-q$ to $p-q$ and $2$, while the query cost is unchanged. For TUCKET
+        ($q=0$), the amortized insert cost drops from $O(rD^{p-1}+r^{2p-2}\log T+Dr^{2p-3})$ to $O(rD^{p-1}+r^p\log(4r)+Dr^2)$.
+  \item \textbf{Experiments.} On four real tensor streams and on synthetic data, we confirm that the two STITCH versions
+        return the same decompositions, measure the effect of \sstitch{} on STITCH, insert, and query costs, and compare the
+        accuracy and latency of multi-dimensional range queries with Tucker-ALS and with cutting TUCKET's decompositions
+        (Section~\ref{sec:exp}).
+\end{itemize}

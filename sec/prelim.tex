@@ -1,0 +1,55 @@
+\section{Preliminaries}
+\label{sec:prelim}
+
+\subsection{Tucker decomposition}
+We write tensors in bold calligraphic letters. For an order-$p$ tensor $\X\in\mathbb{R}^{\ell_1\times\cdots\times\ell_p}$,
+$\unf_n(\X)\in\mathbb{R}^{\ell_n\times\prod_{m\ne n}\ell_m}$ denotes its mode-$n$ matricization and $\X\times_n\mat{A}$ its
+mode-$n$ product with a matrix $\mat{A}$~\cite{kolda2009tensor}. A Tucker decomposition~\cite{tucker1966} is
+\[
+\X\approx\G\times_1\mat{U}^{(1)}\times_2\cdots\times_p\mat{U}^{(p)},
+\]
+with column-orthonormal factor matrices $\mat{U}^{(n)}\in\mathbb{R}^{\ell_n\times\rho_n}$ and a core
+$\G\in\mathbb{R}^{\rho_1\times\cdots\times\rho_p}$.
+
+\paragraph{Target rank and widths} We use one \emph{target rank} $r$ for every mode. The \emph{width} $\rho_n$ of a
+decomposition on mode $n$ is the number of columns of $\mat{U}^{(n)}$. A block cannot have more than $\ell_n$ independent
+directions on mode $n$, nor more than $\prod_{m\ne n}\rho_m$, the number of columns of the matricization of its core, so we use
+$\rho_n=\min(r,\ell_n)$ and lower it further, if necessary, to $\prod_{m\ne n}\rho_m$. The \emph{numerical} rank of the data
+can be smaller still (for example, a block of zeros has rank $0$); the extra columns of $\mat{U}^{(n)}$ then carry no
+information. All costs in this paper depend on widths, and $\min(r,\ell_n)$ is an upper bound on them. Most decompositions
+stored by our data structure describe blocks with short modes, so their widths and cores are much smaller than
+$r\times\cdots\times r$.
+
+\paragraph{HOOI} The higher-order orthogonal iteration~\cite{delathauwer2000hooi} (HOOI, also called Tucker-ALS) starts
+from initial factors, for example those of the higher-order SVD~\cite{delathauwer2000hosvd}, and sweeps over the modes. When
+it updates mode $n$, it sets $\mat{U}^{(n)}$ to the leading $\rho_n$ left singular vectors of
+$\unf_n\big(\X\times_{m\ne n}\mat{U}^{(m)\top}\big)$. It stops when the fit $\|\G\|_F/\|\X\|_F$ changes by less than a
+tolerance between two sweeps, or after a maximum number of sweeps.
+
+\subsection{TUCKET}
+Let $\X_0,\X_1,\ldots$ be a stream of slices in $\mathbb{R}^{D_2\times\cdots\times D_p}$; mode $1$ is time, and modes
+$2,\dots,p$ are \emph{static}. TUCKET~\cite{qiu2024tucket} maintains a \emph{stream segment tree} over time. Each node $v$
+covers a time range $[\sigma_v,\tau_v)$ and stores a Tucker decomposition of the subtensor $\X_{[\sigma_v,\tau_v)}$. A leaf
+covers one time step and is decomposed by Tucker-ALS when the slice arrives; an internal node is built by STITCH as soon as
+both of its children are complete. After $T$ appends, the tree has height at most $\lceil\log_2T\rceil+1$, and an append
+completes $O(1)$ nodes amortized and $O(\log T)$ nodes in the worst case.
+
+\paragraph{STITCH} Let $(\Hc_c;\mat{V}^{(1)}_c,\dots,\mat{V}^{(p)}_c)$, $c=1,2$, be the decompositions of two blocks that
+are adjacent along a mode $a$. STITCH runs HOOI on their concatenation without forming it. It starts from random factors
+$\mat{U}^{(n)}$ of the concatenation, and when it updates mode $n$ it computes
+\begin{equation}
+\label{eq:stitch}
+\mat{Z}^{(n)}_c=\mat{V}^{(n)}_c\,\unf_n\big(\Hc_c\times_{m\ne n}\mat{W}^{(m)}_c\big),\qquad c=1,2,
+\end{equation}
+with $\mat{W}^{(m)}_c=\mat{U}^{(m)}_{[c]}{}^{\!\top}\mat{V}^{(m)}_c$, where $\mat{U}^{(m)}_{[c]}$ consists of the rows of
+$\mat{U}^{(m)}$ that belong to block $c$ (all rows if $m\ne a$). For $n\ne a$ it sets $\mat{Z}^{(n)}=\mat{Z}^{(n)}_1+
+\mat{Z}^{(n)}_2$; for $n=a$ the two parts cover different rows, and $\mat{Z}^{(a)}$ stacks them. Then $\mat{U}^{(n)}$ is set to
+the leading $\rho_n$ left singular vectors of $\mat{Z}^{(n)}$. The stopping rule is that of HOOI, with the fit computed
+from the core and the squared norms of the two blocks. The dominant cost is that of the singular vectors: $\mat{Z}^{(n)}$ has
+$\ell_n$ rows, one per index of mode $n$, and $\prod_{m\ne n}\rho_m$ columns.
+
+\paragraph{Queries} A time range of length $L$ is covered by a \emph{hit set} of $O(\log L)$ nodes, found by the RECALL
+procedure of TUCKET. A node whose overlap with the range is at least a fraction $\theta$ of its length may be used as a
+\emph{partial hit}: the rows of its time factor inside the range are kept, re-orthonormalized by a QR factorization
+$\tilde{\mat{Q}}\tilde{\mat{R}}$, and $\tilde{\mat{R}}$ is multiplied into the core~\cite[Eq.~12]{qiu2024tucket}. The
+decompositions of the hit set are then combined into the answer.

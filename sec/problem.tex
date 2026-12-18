@@ -1,0 +1,44 @@
+\section{Problem Definition}
+\label{sec:problem}
+
+Let $\Qset\subseteq\{2,\dots,p\}$ be the set of \emph{query modes}, $q=|\Qset|$, and let $\Nset=\{2,\dots,p\}\setminus\Qset$ be
+the static modes that are always taken in full.
+
+\begin{definition}[Multi-dimensional range query]
+A query on the stream $\X_0,\dots,\X_{T-1}$ consists of a time range $[T_s,T_e)$ and an index range $[a_n,b_n)$ for every
+query mode $n\in\Qset$. Its answer is a Tucker decomposition with target rank $r$ of the box
+\[
+\T{B}=\X\big[T_s{:}T_e,\;(a_n{:}b_n)_{n\in\Qset},\;(\,{:}\,)_{n\in\Nset}\big].
+\]
+\end{definition}
+
+The answer should be about as accurate as Tucker-ALS on $\T{B}$. Its latency should grow at most with the side lengths of
+$\T{B}$, not with its volume, and appending a time step should remain cheap. For $q=0$ the problem is exactly the one solved
+by TUCKET.
+
+\paragraph{Notation for the analysis} Table~\ref{tab:notation} lists the quantities used in our bounds. As in
+TUCKET~\cite{qiu2024tucket}, we state the bounds with one size $D$ for all static modes (in general, the largest static
+mode size) and one target rank $r$. We assume that $p$ and the number of HOOI sweeps are constants, that $r\le D$, and that
+logarithms are base $2$.
+
+\begin{table}[t]
+\caption{Notation.}
+\label{tab:notation}
+\small
+\begin{tabular}{@{}lp{0.82\columnwidth}@{}}
+\toprule
+Symbol & Meaning\\
+\midrule
+$p$ & number of modes; mode $1$ is time\\
+$q$ & number of query modes ($|\Qset|$); the other $p-1-q$ static modes are taken in full\\
+$D$ & size of a static mode (the largest one, if they differ)\\
+$r$ & target rank\\
+$\ell_n$, $\rho_n$ & length and width of a decomposition on mode $n$, $\rho_n\le\min(r,\ell_n)$\\
+$T$ & current length of the stream\\
+$L$ & length of the queried time range\\
+$M$ & upper bound on the length of the queried range of every query mode\\
+$h$ & level of a time node; a node at level $h$ covers $2^h$ time steps\\
+$\theta$ & threshold for partial hits ($0.7$ as in TUCKET)\\
+\bottomrule
+\end{tabular}
+\end{table}

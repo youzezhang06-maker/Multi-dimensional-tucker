@@ -1,0 +1,118 @@
+\section{Subspace STITCH}
+\label{sec:substitch}
+
+Apart from the Tucker-ALS of new slices, the insert work of TUCKET and \ours{} is spent in STITCH. In
+Eq.~\eqref{eq:stitch}, every matrix $\mat{Z}^{(n)}$ has as many rows as mode $n$ is long: $D$ for a static mode and $2^h$ for
+the time mode of a node at level $h$, and computing the singular vectors of these long matrices dominates the cost. We show
+that the same singular vectors can be obtained from matrices with at most $2r$ rows.
+
+\subsection{Every update lies in a small span}
+For a mode $n$ that the two inputs share, let $\mathcal{S}_n$ be the space spanned by the columns of $\mat{V}^{(n)}_1$ and
+$\mat{V}^{(n)}_2$. For the concatenation mode $a$, let $\mathcal{S}_a$ be the column space of
+$\mathrm{diag}(\mat{V}^{(a)}_1,\mat{V}^{(a)}_2)$, which places the factor of each input in the rows of that input. In both
+cases $\dim\mathcal{S}_n\le\rho_{1,n}+\rho_{2,n}\le2r$, where $\rho_{c,n}$ is the width of input $c$ on mode $n$.
+
+\begin{lemma}
+\label{lem:span}
+Whenever STITCH updates mode $n$, every column of $\mat{Z}^{(n)}$ lies in $\mathcal{S}_n$. Hence every left singular vector
+of $\mat{Z}^{(n)}$ with a nonzero singular value lies in $\mathcal{S}_n$.
+\end{lemma}
+\begin{proof}
+On a shared mode, each part $\mat{Z}^{(n)}_c$ in Eq.~\eqref{eq:stitch} has the form $\mat{V}^{(n)}_c\mat{A}_c$, so its columns
+lie in the column space of $\mat{V}^{(n)}_c$, which is contained in $\mathcal{S}_n$. On the concatenation mode,
+$\mat{Z}^{(a)}=\mathrm{diag}(\mat{V}^{(a)}_1,\mat{V}^{(a)}_2)\,[\mat{A}_1;\mat{A}_2]$. A left singular vector with a nonzero
+singular value lies in the column space of the matrix.
+\end{proof}
+
+\subsection{Algorithm}
+\emph{Subspace STITCH} runs the sweeps of STITCH in coordinates of these spans.
+\begin{enumerate}
+  \item \textbf{Bases.} For a shared mode $n$, a thin QR factorization $[\mat{V}^{(n)}_1,\mat{V}^{(n)}_2]=\mat{Q}_n\mat{R}_n$
+        gives a matrix $\mat{Q}_n$ with orthonormal columns that span $\mathcal{S}_n$ (or a larger space if the columns are
+        linearly dependent), and the inputs' factors become the column blocks $\mat{R}^{(n)}_1$ and $\mat{R}^{(n)}_2$ of
+        $\mat{R}_n$. For the concatenation mode, $\mat{Q}_a=\mathrm{diag}(\mat{V}^{(a)}_1,\mat{V}^{(a)}_2)$ already has
+        orthonormal columns and is never formed; the factor of input $c$ becomes an identity matrix in the rows of input
+        $c$. A basis is used on mode $n$ only if its number of columns, $\rho_{1,n}+\rho_{2,n}$, is at least the width
+        $\rho_n$ of the result and smaller than the length $\ell_n$ of the mode; otherwise nothing would be saved (or the
+        result would not fit), and the original coordinates are kept.
+  \item \textbf{Start.} The random starting factors $\mat{U}^{(n)}_0$ of STITCH are projected to
+        $\tilde{\mat{U}}^{(n)}_0=\mat{Q}_n^\top\mat{U}^{(n)}_0$.
+  \item \textbf{Sweeps.} STITCH runs unchanged on the small inputs $(\Hc_c;\mat{R}^{(1)}_c,\dots,\mat{R}^{(p)}_c)$, whose mode
+        lengths are at most $2r$.
+  \item \textbf{Map back.} On a shared mode, $\mat{U}^{(n)}=\mat{Q}_n\tilde{\mat{U}}^{(n)}$. On a static concatenation mode
+        (static merges inside a time leaf), the factor is formed block by block,
+        $\mat{U}^{(a)}=[\mat{V}^{(a)}_1\tilde{\mat{U}}^{(a)}_{[1]};\mat{V}^{(a)}_2\tilde{\mat{U}}^{(a)}_{[2]}]$. On the time
+        mode, the small matrix $\tilde{\mat{U}}^{(1)}$ itself is stored (Section~\ref{sec:nested}).
+\end{enumerate}
+
+The singular vectors of a matrix are not unique when singular values coincide, so we state exactness for the generic case
+in which the subspaces selected by STITCH are unique. For a factor $\mat{U}$, let $[\mat{U}]$ denote its column space.
+
+\begin{theorem}[Exactness]
+\label{thm:exact}
+Let both versions start from the same factors, and assume that whenever STITCH updates a mode $n$, either
+$\rho_n=\ell_n$ or the $\rho_n$-th singular value of $\mat{Z}^{(n)}$ is larger than the $(\rho_n+1)$-th (missing singular
+values count as $0$). Then in every sweep the two versions compute factors with the same column spaces, they stop after the same sweep, and
+their results differ only by orthogonal changes of basis within these column spaces, together with the matching change of
+the core. In particular, they represent the same tensor.
+\end{theorem}
+\begin{proof}
+First, an update depends on the other factors only through their column spaces: replacing $\mat{U}^{(m)}$ by
+$\mat{U}^{(m)}\mat{O}_m$ with an orthogonal $\mat{O}_m$ replaces $\mat{W}^{(m)}_c$ by $\mat{O}_m^\top\mat{W}^{(m)}_c$, which
+multiplies $\mat{Z}^{(n)}$ from the right by an orthogonal matrix (a Kronecker product of the $\mat{O}_m$). This changes
+neither the singular values of $\mat{Z}^{(n)}$ nor its left singular subspaces, nor the norm of the core, hence the fit.
+Next, write every input factor as $\mat{V}^{(m)}_c=\mat{Q}_m\mat{R}^{(m)}_c$ (for the concatenation mode, with
+$\mat{V}^{(a)}_c$ placed in the rows of input $c$; on a mode without a basis, $\mat{Q}_m$ is the identity). Then
+$\mat{W}^{(m)}_c=(\mat{Q}_m^\top\mat{U}^{(m)})^\top\mat{R}^{(m)}_c$: STITCH uses $\mat{U}^{(m)}$ only through its coordinates
+$\mat{Q}_m^\top\mat{U}^{(m)}$, which are what \sstitch{} works with. At the start the coordinates are equal by step~2.
+Suppose that before an update of mode $n$ the coordinates of every factor agree up to an orthogonal change of basis, that is,
+$\tilde{\mat{U}}^{(m)}=\mat{Q}_m^\top\mat{U}^{(m)}\mat{O}_m$ with orthogonal $\mat{O}_m$. By the first observation, the
+small matrix that \sstitch{} computes is $\tilde{\mat{Z}}^{(n)}=\mat{Q}_n^\top\mat{Z}^{(n)}\mat{P}$ for an orthogonal matrix
+$\mat{P}$ (the Kronecker product of the $\mat{O}_m$). By Lemma~\ref{lem:span}, $\mat{Z}^{(n)}=\mat{Q}_n\mat{Q}_n^\top
+\mat{Z}^{(n)}=\mat{Q}_n\tilde{\mat{Z}}^{(n)}\mat{P}^\top$. Since $\mat{Q}_n$ has orthonormal columns and $\mat{P}$ is
+orthogonal, $\mat{Z}^{(n)}$ and $\tilde{\mat{Z}}^{(n)}$ have the same singular values, and the left singular vectors of
+$\mat{Z}^{(n)}$ with nonzero singular values are $\mat{Q}_n$ times those of $\tilde{\mat{Z}}^{(n)}$. Under the assumption,
+the leading $\rho_n$-dimensional left singular subspace of $\mat{Z}^{(n)}$ is unique and, unless $\rho_n=\ell_n$ (in which
+case no basis is used on mode $n$), spanned by singular vectors with nonzero singular values; hence it equals $\mat{Q}_n$
+times that of $\tilde{\mat{Z}}^{(n)}$, and the coordinates agree again after the update. The two cores differ only by
+orthogonal factors, so they have the same norm, and both versions stop after the same sweep.
+\end{proof}
+
+If the assumption fails, the selected subspace is not unique for either version: with a tie at position $\rho_n$, or with
+fewer than $\rho_n$ nonzero singular values, any subspace that contains the singular vectors of the larger singular values
+and is completed inside the tied (or zero) part is a valid result. Every singular vector with a nonzero singular value lies
+in $\mathcal{S}_n\subseteq[\mat{Q}_n]$ (Lemma~\ref{lem:span}), and $\mat{Q}_n$ has
+$\rho_{1,n}+\rho_{2,n}\ge\rho_n$ orthonormal columns by the rule of step~1 (even if $\dim\mathcal{S}_n<\rho_n$, because the
+columns of the inputs' factors are linearly dependent), so the completion that \sstitch{} chooses lies inside $[\mat{Q}_n]$
+and is one of the valid results of STITCH. Hence \sstitch{} always returns one of the results that STITCH may return, but the
+two versions may choose differently. In floating-point arithmetic, a small gap
+between the $\rho_n$-th and the $(\rho_n+1)$-th singular value makes the selected subspace sensitive to rounding; we measure
+the resulting differences in Section~\ref{sec:exp-exact}.
+
+\subsection{Nested time factors}
+\label{sec:nested}
+On the time mode, the factor of a node $v$ is $\mathrm{diag}(\mat{U}_{\mathrm{L}},\mat{U}_{\mathrm{R}})\,\mat{S}_v$, where
+$\mat{U}_{\mathrm{L}}$ and $\mat{U}_{\mathrm{R}}$ are the time factors of its left and right child and $\mat{S}_v$ has at most
+$2r$ rows and $r$ columns. \Sstitch{} along time needs only the coordinates of the children's time factors, which are
+identity blocks, so inserts never form a time factor, and a node stores $O(r^2)$ numbers for its time factor instead of
+$O(2^hr)$. A query expands the time factor of every block it uses by pushing the small matrices down the subtree, with one
+product of an at most $2r\times r$ and an $r\times r$ matrix per node: $O(2^hr^3)$ for a hit at level $h$. The same idea
+underlies the nested bases of hierarchical matrices~\cite{hackbusch2015hmatrices} and hierarchical tensor
+formats~\cite{grasedyck2010htucker}.
+
+\begin{lemma}[Cost]
+\label{lem:cost}
+With a constant number of sweeps, a \sstitch{} whose result has lengths $\ell_1,\dots,\ell_p$ and widths
+$\rho_1,\dots,\rho_p$ costs
+\[
+O\Big(\textstyle\sum_{n\ \mathrm{shared}}\ell_n\rho_n^2+r\prod_k\rho_k\Big),
+\]
+plus $O(\ell_a\rho_a^2)$ on a static concatenation mode; the time mode adds nothing. In the usual STITCH, the singular
+vectors alone cost up to $\sum_n\ell_n\big(\prod_{m\ne n}\rho_m\big)^2$.
+\end{lemma}
+\begin{proof}
+On a shared mode of length $\ell_n$, the QR factorization and the mapping back cost $O(\ell_n\rho_n^2)$. In a sweep, the
+small matrix of mode $n$ has at most $2\rho_n$ rows and $\prod_{m\ne n}\rho_m$ columns; forming it and computing its singular
+vectors costs $O(\rho_n\prod_k\rho_k)$, and the core contractions cost $O(r\prod_k\rho_k)$. A mode that keeps its original
+coordinates has length at most $2\rho_n$ and costs the same.
+\end{proof}
