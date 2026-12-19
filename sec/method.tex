@@ -12,12 +12,16 @@ the rows of its factor that belong to the range need not span the dominant direc
 (Figure~\ref{fig:width}). TUCKET avoids this problem along time by recursion: a time range is covered by nodes that lie
 inside it, apart from a few partial hits that overlap it by at least a fraction $\theta$. \emph{Key idea:} we apply the same
 recursion to every query mode. A segment tree over the indices of the mode covers any range by $O(\log M)$ canonical pieces,
-and \ours{} stores a decomposition of every block formed by a time node and one piece per query mode.
+and \ours{} stores a decomposition of every block formed by a time node and one piece per query mode. Every block of a new
+time leaf is decomposed directly from the slice, so a stored decomposition is truncated only by the merges along time, as in
+TUCKET.
 
 \paragraph{Query latency} Forming the queried box, or even its blocks, from their decompositions would cost time
 proportional to the volume of the box, and a query has $O(\log L\log^qM)$ blocks. \emph{Key idea:} we combine the stored decompositions
 by a block-form HOOI over the grid of blocks, which generalizes STITCH from two blocks to many and uses only the factors
-and cores of the blocks (Section~\ref{sec:ops}).
+and cores of the blocks (Section~\ref{sec:ops}). We run it in the span of the blocks' factors, where every matrix has a few
+rows per block instead of one row per time step, and start it from the HOSVD of the assembled blocks, computed in the same
+span, so that one sweep suffices (Section~\ref{sec:substitch}).
 
 \paragraph{Insert cost} Storing a decomposition for every combination of nodes multiplies the work of an insert by roughly
 $D^q$, and every STITCH of TUCKET computes singular vectors of matrices with one row per index of a mode, up to one row per
@@ -87,8 +91,7 @@ ranges; the nodes [1,2), [2,4) and [4,6) are shaded.}
 \section{\ours{}: Operations}
 \label{sec:ops}
 
-In this section, we describe how \ours{} answers queries (Section~\ref{sec:query}) and processes stream updates
-(Section~\ref{sec:insert}).
+This section describes queries (Section~\ref{sec:query}) and stream updates (Section~\ref{sec:insert}).
 
 \subsection{Query}
 \label{sec:query}
@@ -98,28 +101,21 @@ In this section, we describe how \ours{} answers queries (Section~\ref{sec:query
 \label{alg:query}
 \small
 \begin{algorithmic}[1]
-\Require \ours{} over $\X_0,\dots,\X_{T-1}$; time range $[T_s,T_e)$; index ranges $[a_n,b_n)$ for $n\in\Qset$
+\Require \ours{} over $\X_0,\dots,\X_{T-1}$; time range $[T_s,T_e)$; index ranges $[a_n,b_n)$ for $n\in\Qset$; block
+budget $B$
 \Ensure Tucker decomposition $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$ of the box $\T{B}$
 \State $\mathcal{H}\gets\textsc{Recall}(T_s,T_e)$ \Comment{time hit set~\cite{qiu2024tucket}}
-\For{$n\in\Qset$}
-  \State $\mathcal{P}_n\gets$ canonical pieces of $[a_n,b_n)$ in the segment tree of mode $n$
-\EndFor
+\State $\mathcal{P}_n\gets$ canonical pieces of $[a_n,b_n)$ for every $n\in\Qset$ \Comment{segment trees}
+\If{every range $[a_n,b_n)$ covers its whole mode}
+  \While{$|\mathcal{H}|+1\le B$ and $\mathcal{H}$ has a complete hit above the leaves}
+    \State replace the longest complete hit in $\mathcal{H}$ by its two children
+  \EndWhile
+\EndIf
 \State $\mathcal{B}\gets$ blocks $(v,u)$ with $v\in\mathcal{H}$ and $u\in\prod_{n\in\Qset}\mathcal{P}_n$
 \For{$b=(v,u)\in\mathcal{B}$}
-  \State $(\Hc_b;\mat{V}^{(1)}_b,\dots,\mat{V}^{(p)}_b)\gets\mathrm{dec}(v,u)$ \Comment{stored decomposition}
-  \If{$v$ is a partial hit}
-    \State cut $\mat{V}^{(1)}_b$ to $[T_s,T_e)$ by QR, as in TUCKET
-  \EndIf
+  \State $(\Hc_b;\mat{V}^{(1)}_b,\dots,\mat{V}^{(p)}_b)\gets\mathrm{dec}(v,u)$, cut along time if $v$ is partial
 \EndFor
-\State initialize $\mat{U}^{(1)},\dots,\mat{U}^{(p)}$ randomly
-\Repeat \Comment{Multi-Stitch}
-  \For{$n=1,\dots,p$}
-    \State compute $\mat{Z}^{(n)}_{[j]}$ for every segment $j$ of mode $n$ by Eq.~\eqref{eq:multistitch}
-    \State $\mat{U}^{(n)}\gets$ leading $\rho_n$ left singular vectors of $\big[\mat{Z}^{(n)}_{[j]}\big]_j$
-  \EndFor
-  \State $\G\gets\sum_{b\in\mathcal{B}}\Hc_b\times_1\mat{W}^{(1)}_b\times_2\cdots\times_p\mat{W}^{(p)}_b$
-\Until{the fit changes by less than the tolerance, or after the maximum number of sweeps}
-\State \Return $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$
+\State \Return \textsc{SubMultiStitch}$(\mathcal{B})$, HOSVD start, one sweep \Comment{Alg.~\ref{alg:substitch}}
 \end{algorithmic}
 \end{algorithm}
 
@@ -141,10 +137,13 @@ Algorithm~\ref{alg:query} answers a query $[T_s,T_e)$, $[a_n,b_n)_{n\in\Qset}$ i
         with $\mat{W}^{(m)}_b=\mat{U}^{(m)}_{[j_m(b)]}{}^{\!\top}\mat{V}^{(m)}_b$, where $j_m(b)$ is the segment of block $b$
         on mode $m$ and $\mat{U}^{(m)}_{[j]}$ the rows of $\mat{U}^{(m)}$ in segment $j$. It stacks the $\mat{Z}^{(n)}_{[j]}$ of
         all segments into $\mat{Z}^{(n)}$ and sets $\mat{U}^{(n)}$ to its leading left singular vectors. The box itself is
-        never formed.
+        never formed. \ours{} runs Multi-Stitch in the span of the blocks' factors and starts it from the HOSVD of the
+        assembled blocks (Algorithm~\ref{alg:substitch}, Section~\ref{sec:substitch}); from this start, one sweep suffices.
 \end{enumerate}
-Since every block is represented by a decomposition fitted to that block, no stored decomposition is cut along a query
-mode.
+No stored decomposition is cut along a query mode. If a query restricts no mode, its blocks are TUCKET's time nodes, and the
+segment trees give no advantage. Algorithm~\ref{alg:query} then replaces the longest complete hits by their children while
+the number of blocks stays within a budget $B$ ($B=16$ in our experiments): finer blocks have passed through fewer merges
+along time and carry less truncation error.
 
 \subsection{Insert}
 \label{sec:insert}
@@ -156,35 +155,28 @@ mode.
 \begin{algorithmic}[1]
 \Require \ours{} over $\X_0,\dots,\X_{t-1}$; new slice $\X_t$
 \State create the time leaf $v_t$ of $t$, as in TUCKET
-\For{every combination $u$ of single indices} \Comment{static leaves}
+\For{every combination $u$} \Comment{all static nodes of the new time leaf}
   \State $\mathrm{dec}(v_t,u)\gets\textsc{TuckerALS}\big(\X[t,u]\big)$
-\EndFor
-\For{every other combination $u$, by increasing size}
-  \State $n\gets$ first query mode on which $u_n$ is not a leaf
-  \State $u',u''\gets u$ with $u_n$ replaced by its two children
-  \State $\mathrm{dec}(v_t,u)\gets\textsc{Stitch}_n\big(\mathrm{dec}(v_t,u'),\mathrm{dec}(v_t,u'')\big)$
 \EndFor
 \For{every time node $w$ completed by $t$, bottom-up}
   \For{every combination $u$}
-    \State $\mathrm{dec}(w,u)\gets\textsc{Stitch}_1\big(\mathrm{dec}(w_{\mathrm{L}},u),\mathrm{dec}(w_{\mathrm{R}},u)\big)$
+    \State $\mathrm{dec}(w,u)\gets\textsc{Stitch}_1\big(\mathrm{dec}(w_{\mathrm{L}},u),\mathrm{dec}(w_{\mathrm{R}},u)\big)$ \Comment{Algorithm~\ref{alg:substitch}}
   \EndFor
 \EndFor
 \end{algorithmic}
 \end{algorithm}
 
-When the slice $\X_t$ arrives, \ours{} performs the four steps of Algorithm~\ref{alg:append}. There, $\X[t,u]$ denotes the
+When the slice $\X_t$ arrives, \ours{} performs the three steps of Algorithm~\ref{alg:append}. There, $\X[t,u]$ denotes the
 block of $\X_t$ that the combination $u$ selects, $w_{\mathrm{L}}$ and $w_{\mathrm{R}}$ the children of a time node $w$, and
-$\textsc{Stitch}_n$ a STITCH along mode $n$.
+$\textsc{Stitch}_1$ a STITCH along time.
 \begin{enumerate}
   \item It creates the time leaf of $t$, as TUCKET does.
-  \item It decomposes every \emph{static leaf} of the new time leaf, that is, every combination of single indices on the
-        query modes, by Tucker-ALS on a block with one time step, one index on every query mode, and all indices of the
-        other modes ($D^q$ decompositions).
-  \item It builds every other combination $u$ of the new time leaf, in order of increasing size, by one STITCH along the
-        first query mode (in a fixed order of $\Qset$) on which $u$ has a non-leaf node; the two inputs are the combinations
-        in which that node is replaced by its two children.
+  \item It decomposes the block of every combination $u$ of the new time leaf directly by Tucker-ALS. The volumes of these
+        blocks add up to $D^{p-1}(\lceil\log D\rceil+1)^q$, a factor $(\lceil\log D\rceil+1)^q$ more than the slice.
   \item Whenever a time node is completed, it STITCHes the decompositions of the two children along time, separately for
         every combination.
 \end{enumerate}
-Either the usual STITCH or \sstitch{} (Section~\ref{sec:substitch}) can be used in steps~3 and~4; under the condition of
-Theorem~\ref{thm:exact}, both store the same decompositions.
+Decomposing only the single indices and STITCHing the other combinations along the query modes would save Tucker-ALS work,
+but every such merge truncates again, up to $\lceil\log D\rceil$ times before any merge along time, and in our
+experiments the whole build is even slower (Section~\ref{sec:exp-cost}). STITCH in step~3 is
+Algorithm~\ref{alg:substitch} with two blocks and the HOSVD start.

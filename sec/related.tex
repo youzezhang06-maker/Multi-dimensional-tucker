@@ -4,33 +4,27 @@
 \paragraph{Tucker decomposition} Tucker decomposition~\cite{tucker1966} is usually computed by HOSVD and
 HOOI~\cite{delathauwer2000hosvd,delathauwer2000hooi}; see Kolda and Bader~\cite{kolda2009tensor} for a survey. D-Tucker
 \cite{jang2020dtucker} speeds up Tucker decomposition of dense tensors by compressing every slice with a randomized
-SVD~\cite{halko2011randomized} before running HOOI on the compressed slices. These methods decompose one given tensor;
-answering many ranges with them means decomposing every range again.
+SVD~\cite{halko2011randomized}. These methods decompose one given tensor, so every range is decomposed again.
 
 \paragraph{Range queries of decompositions} Zoom-SVD~\cite{jang2018zoomsvd} answers SVDs of time ranges of a multivariate
 time series from block-wise preprocessed SVDs, and Zoom-Tucker~\cite{jang2021zoomtucker} extends this approach to Tucker
 decomposition of tensor time series. Both fix a block size, which trades accuracy for speed. TUCKET~\cite{qiu2024tucket}
 replaces the fixed blocks by a stream segment tree, stitches the $O(\log L)$ nodes of a range with STITCH, prunes the hit
-set with partial hits, and supports appends. All three restrict only the time mode. \ours{} supports ranges on any set of
-non-temporal modes, and \sstitch{} lowers the insert cost of TUCKET itself without changing its output.
+set with partial hits, and supports appends. All three restrict only the time mode.
 
 \paragraph{Streaming tensor decomposition} Dynamic tensor analysis~\cite{sun2006dta}, online CP
 decomposition~\cite{zhou2016onlinecp} and streaming Tucker approximation~\cite{sun2020streamingtucker} maintain one
-decomposition of the whole stream, or of a window, as data arrives. They do not answer arbitrary ranges, which is the
-purpose of segment-tree-based structures.
+decomposition of the whole stream, or of a window, as data arrives; they do not answer arbitrary ranges.
 
 \paragraph{Range structures and synopses in databases} Segment trees and multi-level trees answer orthogonal range
 queries by decomposing a range into $O(\log n)$ canonical pieces per dimension~\cite{deberg2008cg,bentley1975kdtree}. Data
 cubes precompute aggregates over groupings of dimensions~\cite{gray1997datacube}, and prefix sums answer range-sum queries in
 them~\cite{ho1997rangecube}. Approximate query processing answers range and aggregate queries from compact synopses such as
-samples, histograms, wavelets and sketches~\cite{cormode2012synopses}; multi-dimensional wavelet synopses, for example,
-answer queries over relational data directly in the coefficient domain~\cite{chakrabarti2000wavelets}. These structures
-target aggregates that can be added or estimated from a summary. \ours{} applies the multi-level idea to a non-additive
-result: the decompositions of canonical blocks cannot be added, so they are combined by a block-form HOOI, and the answer is
-a decomposition of the queried box rather than a scalar.
+samples, histograms, wavelets~\cite{chakrabarti2000wavelets} and sketches~\cite{cormode2012synopses}. These structures
+target aggregates that can be added or estimated from a summary; the decompositions of canonical blocks cannot be added,
+so \ours{} combines them by a block-form HOOI.
 
 \paragraph{Computing in a small subspace} Projecting an SVD update onto the span of the current singular vectors and the
 new data is the basis of incremental SVD~\cite{brand2006svd}, and nested bases keep hierarchical matrices and hierarchical
-tensor formats compact~\cite{hackbusch2015hmatrices,grasedyck2010htucker}. \Sstitch{} combines the two ideas for STITCH: we
-show that every sweep of the iteration, not only a single update, stays in the span of the inputs, so the whole iteration
-runs in it exactly, and we store time factors through nested transfer matrices.
+tensor formats compact~\cite{hackbusch2015hmatrices,grasedyck2010htucker}. We show that every sweep of STITCH and
+Multi-Stitch, not only a single update, stays in the span of the inputs, so the whole iteration runs in it exactly.

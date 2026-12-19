@@ -92,14 +92,15 @@ restrict only the time mode and always take every non-temporal mode in full. Cut
 indices loses accuracy as the ranges narrow, while running Tucker-ALS on the selected subtensor touches all of its entries
 in every iteration. We propose \ours{}, which nests a complete segment tree over every query mode inside each node of
 TUCKET's stream segment tree. Every queried box is then covered by blocks with their own stored decompositions, which a
-block-form higher-order orthogonal iteration combines without forming the box. We further show that STITCH, the merge
-operation of both TUCKET and \ours{}, can run entirely in the span of the factors of its two inputs, which has dimension at
-most $2r$ on every mode. This \sstitch{} returns the same decomposition whenever the singular subspaces it selects are
-unique; it removes the $\log T$ term from the amortized insert cost and the term linear in $T$ from the worst-case insert
-cost, and it leaves the query cost unchanged. On four real tensor streams, \ours{} answers multi-dimensional queries with
-a median excess error of \qoMedOurs\% over Tucker-ALS on the queried box, against \qoMedCut\% when TUCKET's decompositions
-are cut to the range, and \qoLatRatioBig$\times$ faster than Tucker-ALS on the three larger data sets. \Sstitch{} reduces
-the total STITCH time of TUCKET by \qzStitch$\times$ and the slowest insert of \ours{} by \qoInsMax$\times$.
+block-form higher-order orthogonal iteration combines without forming the box. We further show that this iteration, and
+STITCH, the merge operation of TUCKET and \ours{}, can run entirely in the span of the factors of their inputs, and can be
+started from a HOSVD computed in this span. These subspace versions return the same decompositions whenever the singular
+subspaces they select are unique. They remove the $\log T$ term from the amortized insert cost and the term linear in $T$
+from the worst-case insert cost, and in the query cost they replace the powers $r^p$ and $r^{2p-2}$ of the terms that grow
+with the side lengths of the queried box by $r^2$. On four real tensor streams, \ours{} answers multi-dimensional queries with a median
+excess error of \qoMedOurs\% over Tucker-ALS on the queried box, against \qoMedCut\% when TUCKET's decompositions are cut
+to the range; it is \qoCutRatio$\times$ faster than this cut on average and \qoLatRatioBig$\times$ faster than Tucker-ALS
+on the three larger data sets. \Sstitch{} reduces the total STITCH time of TUCKET by \qzStitch$\times$.
 \end{abstract}
 
 \maketitle

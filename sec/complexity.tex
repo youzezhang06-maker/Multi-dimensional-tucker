@@ -1,7 +1,8 @@
 \section{Theoretical Analysis}
 \label{sec:complexity}
 
-In this section, we analyze the time per query, the time per insert with both versions of STITCH, and the space of \ours{}.
+In this section, we analyze the time per query with both versions of Multi-Stitch, the time per insert with both versions
+of STITCH, and the space of \ours{}.
 All bounds use $\min(r,\text{length})$ as an upper bound on the width of every decomposition on every mode, and they add
 up the cost of every single operation instead of multiplying the number of operations by the cost of the largest one. Three sums do most of the
 work. Over the $2D-1$ nodes of a static segment tree, $\min(r,\text{length})^2$ adds up to at most $4Dr$, the lengths add up
@@ -12,7 +13,7 @@ $\sum_h2^{-h}\cdot2^h\le\lceil\log T\rceil$, $\sum_h2^{-h}\min(r,2^h)^2\le4r$, a
 \subsection{Query Time}
 \begin{theorem}[Query time]
 \label{thm:query}
-A multi-dimensional range query costs
+With the usual Multi-Stitch and a constant number of sweeps, a multi-dimensional range query costs
 \[
 \begin{aligned}
 O\Big(&\log T+q\log L\log^{q-1}M\log D+r^{p+1}\log L\log^qM\\
@@ -34,9 +35,35 @@ for the core contractions, the products with the block factors, and the singular
 Substituting $s_1=O(\log L)$, $s_n=O(\log M)$ and $L_n\le M$ on query modes, and $s_n=1$, $L_n=D$ on the other modes, gives
 the bound.
 \end{proof}
-With \sstitch{}, expanding the time factors of the blocks adds $O(Lr^3\log^qM)$, which is within the term $r^pL\log^qM$ for
-$p\ge3$, so the query cost is unchanged. For $q=0$ the bound reduces to TUCKET's query cost
-$O\big(r^pD\log L+r^{2p-2}(D+L)+\log T\big)$~\cite{qiu2024tucket}.
+With nested time factors (Section~\ref{sec:nested}), expanding the time factors of the blocks adds $O(Lr^2\log^qM)$, which is
+within the term $r^pL\log^qM$ and the bases of Proposition~\ref{prop:query-sub}. For $q=0$ the bound is TUCKET's query
+cost~\cite{qiu2024tucket}.
+
+\begin{proposition}[Query time with subspace Multi-Stitch]
+\label{prop:query-sub}
+With subspace Multi-Stitch, the HOSVD start and one sweep (Algorithm~\ref{alg:query}), a query costs
+\[
+\begin{aligned}
+O\Big(&\log T+q\log L\log^{q-1}M\log D\\
+&+r^2\big[L\log^{2q}M+qM\log^2L\log^{2q-2}M\\
+&\qquad\ +(p-1-q)D\log^2L\log^{2q}M\big]\\
+&+p\,r^{p+1}\log^2L\log^{2q}M+p\,r^3\log^3L\log^{3q}M\Big).
+\end{aligned}
+\]
+\end{proposition}
+\begin{proof}[Proof sketch]
+With $s$, $s_n$, $L_n$ as in the proof of Theorem~\ref{thm:query}, a segment of mode $n$ holds $c_n=s/s_n$ blocks, and mode
+$n$ has $w_n\le\min(L_n,sr)$ coordinates. The bases, the mapping back, and the Gram matrices of the coordinates in a segment,
+which give every product $\mat{F}^{(m)\top}_b\mat{F}^{(m)}_{b'}$ of Lemma~\ref{lem:hosvd}, cost $O(r^2c_n^2L_n)$ on mode $n$.
+The HOSVD start has at most $s\,s_n\le s^2$ pairs of $O(r^{p+1})$ each on mode $n$, and $\boldsymbol{\Gamma}_n$ and its
+eigenvectors cost $O(c_nrw_n^2+w_n^3)=O(s^3r^3)$. The sweep costs $O(sr^{p+1}+r^pc_nw_n+w_n^2r^{p-1})$, which is
+$O(s^2r^{p+1})$, per mode.
+Substituting $s=O(\log L\log^qM)$, $c_1=O(\log^qM)$, $c_n=O(\log L\log^{q-1}M)$ on query modes, and $c_n=s$ on the other
+modes gives the bound. For a query that restricts no mode, Algorithm~\ref{alg:query} raises $s$ to at most the constant $B$.
+\end{proof}
+Only the bases grow with $L$, $M$ and $D$, with the factor $r^2$ instead of $r^p$ and $r^{2p-2}$ in Theorem~\ref{thm:query};
+all other terms depend only on $r$, $p$ and the number of blocks. The same technique applies to TUCKET ($q=0$), whose query
+becomes $O\big(\log T+r^2(L+(p-1)D\log^2L)+p\,r^{p+1}\log^2L+p\,r^3\log^3L\big)$.
 
 \subsection{Insert Time with the Usual STITCH}
 \begin{theorem}[Insert time with STITCH]
@@ -44,30 +71,28 @@ $O\big(r^pD\log L+r^{2p-2}(D+L)+\log T\big)$~\cite{qiu2024tucket}.
 With the usual STITCH, an insert into \ours{} costs amortized
 \[
 \begin{aligned}
-O\big(&rD^{p-1}+D^qr^{2p-2-q}(\log T+q\log D)\\&+(p-1-q)D^{q+1}r^{2p-3-q}\big),
+O\big(&rD^{p-1}\log^q(2D)+D^qr^{2p-2-q}(\log T+q\log D)\\&+(p-1-q)D^{q+1}r^{2p-3-q}\big),
 \end{aligned}
 \]
 and in the worst case
 \[
 \begin{aligned}
-O\big(&rD^{p-1}+D^qr^{2p-2-q}(T+(p-1-q)D\log T)\\&+qD^qr^{2p-1-q}\log D\log T\big).
+O\big(&rD^{p-1}\log^q(2D)+D^qr^{2p-2-q}(T+(p-1-q)D\log T)\\&+qD^qr^{2p-1-q}\log D\log T\big).
 \end{aligned}
 \]
 \end{theorem}
 \begin{proof}[Proof sketch]
-The $D^q$ static leaves cost $O(rD^{p-1-q})$ each. The static internal nodes of a time leaf have time length and time width
-$1$ and cost no more than completing one time node of length $1$. Completing a time node at level $h$ STITCHes all
-$(2D-1)^q$ combinations; by the tree sums, the singular vectors cost $O(2^hD^qr^{2p-2-q})$ on the time mode,
-$O(\min(r,2^h)^2D^qr^{2p-3-q}\log D)$ on each query mode, and $O(\min(r,2^h)^2D^{q+1}r^{2p-4-q})$ on each mode taken in
-full, and the remaining work is no larger for $p\ge3$. Amortizing with the level sums gives the first bound. One insert
+Tucker-ALS with a constant number of iterations costs $O(r)$ per entry of its input, and the blocks of the new time leaf
+have $D^{p-1}(\lceil\log D\rceil+1)^q$ entries in total. Completing a time node at level $h$ STITCHes all
+$(2D-1)^q$ combinations. By the tree sums, the singular vectors cost $O(2^hD^qr^{2p-2-q})$ on the time mode; on each
+query mode they cost $O(\min(r,2^h)^2D^qr^{2p-3-q}\log D)$, and on each mode taken in full
+$O(\min(r,2^h)^2D^{q+1}r^{2p-4-q})$. The remaining work is no larger for $p\ge3$. Amortizing with the level sums gives the first bound. One insert
 completes at most one node per level; their time lengths add up to at most $2T$ and $\min(r,2^h)^2$ adds up to
 $O(r^2\log T)$, which gives the second.
 \end{proof}
-For $q=0$ the amortized bound is $O(rD^{p-1}+r^{2p-2}\log T+(p-1)Dr^{2p-3})$, and the worst-case bound is
-$O(rD^{p-1}+r^{2p-2}(T+(p-1)D\log T))$. TUCKET states $O(rD^{p-1}+r^{2p-2}(D+\log T))$ amortized and
-$O(rD^{p-1}+r^{2p-2}(D\log T+T))$ in the worst case~\cite[Prop.~6.3]{qiu2024tucket}. The worst cases agree; in the
-amortized bound, summing the true widths saves a factor $r$ in the $D$ term, because short time nodes, which are completed
-most often, have small widths.
+For $q=0$, the worst-case bound agrees with Proposition~6.3 of TUCKET~\cite{qiu2024tucket}, and the amortized bound
+$O(rD^{p-1}+r^{2p-2}\log T+(p-1)Dr^{2p-3})$ improves TUCKET's $O(rD^{p-1}+r^{2p-2}(D+\log T))$ by a factor $r$ in the $D$
+term, because short time nodes, which are completed most often, have small widths.
 
 \subsection{Insert Time with Subspace STITCH}
 \begin{theorem}[Insert time with subspace STITCH]
@@ -75,13 +100,13 @@ most often, have small widths.
 With \sstitch{}, an insert into \ours{} costs amortized
 \[
 \begin{aligned}
-O\big(&rD^{p-1}+D^qr^{p-q}\log^{q+1}(4r)\\&+qD^qr^2\log(2D/r)+(p-1-q)D^{q+1}r^2\big),
+O\big(&rD^{p-1}\log^q(2D)+D^qr^{p-q}\log^{q+1}(4r)\\&+qD^qr^2\log(2D/r)+(p-1-q)D^{q+1}r^2\big),
 \end{aligned}
 \]
 and in the worst case
 \[
 \begin{aligned}
-O\big(&rD^{p-1}+\log T\cdot\big[D^qr^{p-q+1}\log^q(4r)\\&+qD^qr^2\log(2D/r)+(p-1-q)D^{q+1}r^2\big]\big).
+O\big(&rD^{p-1}\log^q(2D)+\log T\cdot\big[D^qr^{p-q+1}\log^q(4r)\\&+qD^qr^2\log(2D/r)+(p-1-q)D^{q+1}r^2\big]\big).
 \end{aligned}
 \]
 \end{theorem}
@@ -90,14 +115,15 @@ We apply Lemma~\ref{lem:cost} to every STITCH. Over one static tree, $\text{leng
 at most $Dr^2\log(4D/r)$. Completing a time node at level $h$ therefore costs $O(qD^qr^2\log(2D/r))$ on the query modes,
 $O((p-1-q)D^{q+1}r^2)$ on the modes taken in full, and $r\cdot\min(r,2^h)\cdot r^{p-1-q}\cdot O(D\log(4r))^q$ for the sweeps;
 the time mode adds nothing. The first two terms do not depend on $h$ and $\sum_h2^{-h}\le1$; the third gives $\log(4r)$
-after amortization. The static nodes of a time leaf cost no more than completing one time node. In the worst case at most
+after amortization. The blocks of the new time leaf cost as in Theorem~\ref{thm:insert}. In the worst case at most
 $\lceil\log T\rceil+1$ nodes are completed, each costing at most the above with $\min(r,2^h)\le r$.
 \end{proof}
 
-Compared with Theorem~\ref{thm:insert}, the term with $\log T$ disappears from the amortized cost, the term linear in $T$
-disappears from the worst case, and the powers of $r$ in the remaining terms drop from $2p-2-q$ and $2p-3-q$ to $p-q$ and
-$2$. The query cost (Theorem~\ref{thm:query}) is unchanged, and under the condition of Theorem~\ref{thm:exact} so are the
-stored decompositions and the answers.
+Compared with Theorem~\ref{thm:insert}, the $\log T$ term disappears from the amortized cost, the term linear in $T$ from
+the worst case, and the powers of $r$ drop from $2p-2-q$ and $2p-3-q$ to $p-q$ and $2$. With explicit time factors, as in
+our implementation, mapping them back adds $O(D^qr^2\log T)$ amortized and $O(D^qr^2T)$ in the worst case. In both
+theorems, the term $rD^{p-1}\log^q(2D)$ is the Tucker-ALS of all blocks of the new time leaf, which avoids the truncation
+errors of STITCHes along the query modes (Section~\ref{sec:insert}).
 
 \begin{corollary}[TUCKET]
 With \sstitch{}, the amortized insert cost of TUCKET ($q=0$) is
@@ -112,14 +138,15 @@ and its worst-case insert cost is $O\big(rD^{p-1}+\log T\,(r^{p+1}+(p-1)Dr^2)\bi
 With nested time factors, a time node stores, over all its combinations,
 $O\big(D^q[(p-1-q)Dr+r^{p-q}\log^q(4r)+qr\log D+r^2]\big)$ numbers: the factors of the modes taken in full, the cores, the
 factors of the query modes, and the time transfer matrices. A stream of length $T$ has $O(T)$ time nodes. For $q=0$ this is
-$O((pDr+r^p)T)$, which removes the $rT\log T$ term of TUCKET's space bound.
+$O((pDr+r^p)T)$, which removes the $rT\log T$ term of TUCKET's space bound. Explicit time factors, as in our
+implementation, add $O(2^hr)$ numbers per combination of a node at level $h$, $O(D^qrT\log T)$ in total.
 
 \subsection{Validation by Operation Counts}
 We counted the floating-point operations of every Tucker-ALS and STITCH of an insert exactly, with the true widths, for
 $p\in\{3,4,5\}$, every $q<p$, $r\in\{2,4,8\}$, $D$ between 8 and 256, and $T\in\{2^8,2^{14},2^{20}\}$ (270 settings). With
-\sstitch{}, the exact amortized count is between 3.7 and 58 times the bound of Theorem~\ref{thm:insert-sub}, and for a fixed
-setting this factor changes by at most $1\%$ as $T$ grows from $2^8$ to $2^{20}$; for the worst case the factor is between
+\sstitch{}, the exact amortized count is between 3.7 and 26 times the bound of Theorem~\ref{thm:insert-sub}, and for a fixed
+setting this factor changes by at most $1.1\%$ as $T$ grows from $2^8$ to $2^{20}$; for the worst case the factor is between
 4.3 and 74 and changes by at most a factor of 1.7. The amortized count with \sstitch{} is between $8.5\%$ and $100\%$ of the
-count with the usual STITCH (median $66\%$), and the worst-case count between $0.001\%$ and $100\%$ (median $1.3\%$). Because
+count with the usual STITCH (median $75\%$), and the worst-case count between $0.001\%$ and $100\%$ (median $1.8\%$). Because
 a basis is used only where it is smaller than the mode, no setting becomes more expensive. The saving is smallest when the
-Tucker-ALS of the new slice, the term $rD^{p-1}$, dominates.
+Tucker-ALS of the new time leaf, the term $rD^{p-1}\log^q(2D)$, dominates.

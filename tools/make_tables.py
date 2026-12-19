@@ -243,6 +243,96 @@ for M, name in ((16, 'Sixteen'), (32, 'ThirtyTwo')):
         macro('wd%sOurs' % name, rng([a for a, b in midw[M]], lambda v: '%.1f' % v))
         macro('wd%sCut' % name, rng([b for a, b in midw[M]], lambda v: '%.0f' % v))
 
+# ------------------------------------------------------------------ final MD-TUCKET (v2) on the long slices
+# data/real/q1v2_<name>_<T>_64.json: subspace Multi-Stitch with the HOSVD start for queries and STITCH along time, static
+# nodes of time leaves decomposed directly; baselines as before. Overrides the query table, the build table, Figure 1 and
+# the query macros of the earlier version.
+def v2(n):
+    fs = sorted(glob.glob(os.path.join(DATA, 'real', 'q1v2_%s_*_64.json' % n)))
+    return load(fs[-1]) if fs else None
+if all(v2(n) for n in NAMES):
+    rbs, rms, rleaf = [], [], []
+    qrows, brows, med_o, med_c, wins, fast, nq, lo_, lc_, la_, rb, rm, flo = [], [], [], [], [], [], [], [], [], [], [], [], (lambda v: '%d' % int(math.floor(v)))
+    for n in NAMES:
+        d = v2(n); old = full(n); R = [x for x in d['query_rows'] if x['set'] == 'random' and ok(x)]
+        ea = np.array([x['err_als'] for x in R]); eo = np.array([x['err_ours'] for x in R]); ec = np.array([x['err_tucket_cut'] for x in R])
+        to = np.array([x['time_ours'] for x in R]) * 1e3; tc = np.array([x['time_tucket_cut'] for x in R]) * 1e3; ta = np.array([x['time_als'] for x in R]) * 1e3
+        xo, xc = 100 * (eo / ea - 1), 100 * (ec / ea - 1)
+        med_o.append(float(np.median(xo))); med_c.append(float(np.median(xc))); wins.append(int((eo < ec).sum())); fast.append(int((to < tc).sum())); nq.append(len(R))
+        lo_.append(float(to.mean())); lc_.append(float(tc.mean())); la_.append(float(ta.mean()))
+        qrows.append(r'%s & %.3f & %.3f & %.3f & %.1f & %.1f & %d/%d & %s & %s & %s & %d/%d \\' % (
+            n, ea.mean(), eo.mean(), ec.mean(), np.median(xo), np.median(xc), (eo < ec).sum(), len(R),
+            num(to.mean()), num(tc.mean()), num(ta.mean()), (to < tc).sum(), len(R)))
+        b = d['build']; bo = old['build_orig']; bs = old['build_restr']; li = old['leaf_single_pos_als_s']
+        tot_i = li + bo['static_s'] + bo['time_s']; tot_s = li + bs['static_s'] + bs['time_s']; tot_f = b['leaf_s'] + b['time_s']
+        rb.append(tot_i / tot_f); rm.append(bo['insert_max_s'] / b['insert_max_s'])
+        rbs.append(tot_s / tot_f); rms.append(bs['insert_max_s'] / b['insert_max_s']); rleaf.append(b['leaf_s'] / li)
+        # final design | static nodes by STITCH (usual, subspace): totals include the Tucker-ALS of the single-index leaves
+        brows.append(r'%s & %d & %s & %s & %s & %s & %s & %s & %s & %s \\' % (
+            n, d['T'], num(b['leaf_s']), num(b['time_s']), num(tot_f), num(b['insert_max_s'], 1e3),
+            num(tot_i), num(tot_s), num(bo['insert_max_s'], 1e3), num(bs['insert_max_s'], 1e3)))
+    open(os.path.join(SEC, 'gen_q1query.tex'), 'w').write('\n'.join(qrows) + '\n\\bottomrule\n')
+    open(os.path.join(SEC, 'gen_q1build.tex'), 'w').write('\n'.join(brows) + '\n\\bottomrule\n')
+    macro('qoMedOurs', rng(med_o, lambda v: '%.1f' % v)); macro('qoMedCut', rng(med_c, lambda v: '%.1f' % v))
+    macro('qoWins', '%d of %d' % (sum(wins), sum(nq))); macro('qoFaster', '%d of %d' % (sum(fast), sum(nq)))
+    macro('qoLatOurs', rng(lo_, num)); macro('qoLatCut', rng(lc_, num)); macro('qoLatALS', rng(la_, num))
+    macro('qoCutRatio', rng([c / o for c, o in zip(lc_, lo_)], lambda v: '%.1f' % (math.floor(10 * v) / 10)))
+    macro('qoLatRatio', rng([a / o for a, o in zip(la_, lo_)], flo))
+    macro('qoLatRatioBig', rng([a / o for n, a, o in zip(NAMES, la_, lo_) if n != 'AirQuality'], flo))
+    meds = []
+    for n in NAMES:
+        if n == 'AirQuality': continue
+        R = [x for x in v2(n)['query_rows'] if x['set'] == 'random' and ok(x)]
+        meds.append(float(np.median([x['time_als'] / x['time_ours'] for x in R])))
+    macro('qoLatRatioMedBig', rng(meds, flo))
+    macro('qbTotal', rng(rb, lambda v: '%.2f' % v)); macro('qbMax', rng(rm, lambda v: '%.1f' % v))
+    macro('qbTotalSub', rng(rbs, lambda v: '%.2f' % v)); macro('qbMaxSub', rng(rms, lambda v: '%.2f' % v))
+    macro('qbLeafRatio', rng(rleaf, lambda v: '%.1f' % v))
+    macro('qbTucketTotal', rng([full(n)['leaf_slice_als_s'] + full(n)['build_tucket_stitch_s'] for n in NAMES], lambda v: '%.0f' % v))
+    macro('qbFinalMin', rng([(v2(n)['build']['leaf_s'] + v2(n)['build']['time_s']) / 60 for n in NAMES], lambda v: '%.0f' % v))
+    # width set
+    plots, m2o, m2c, wideo, widec, ws, wn, fw_w, fw_n, midw, fwl = [], [], [], [], [], [], [], [], [], {}, []
+    for n in NAMES:
+        R = [x for x in v2(n)['query_rows'] if x['set'] == 'width' and ok(x)]
+        Ms = sorted({x['M'] for x in R}); po, pc = [], []
+        for M in Ms:
+            rs = [x for x in R if x['M'] == M]
+            po.append((M, float(np.median([x['err_ours'] / x['err_als'] for x in rs]))))
+            pc.append((M, float(np.median([x['err_tucket_cut'] / x['err_als'] for x in rs]))))
+            if M == Ms[0]: m2o.append(100 * (po[-1][1] - 1)); m2c.append(100 * (pc[-1][1] - 1))
+            if M == Ms[-1]:
+                wideo.append(100 * (po[-1][1] - 1)); widec.append(100 * (pc[-1][1] - 1))
+                fw_w.append(sum(x['err_ours'] < x['err_tucket_cut'] for x in rs)); fw_n.append(len(rs))
+                fwl.append((1e3 * np.mean([x['time_ours'] for x in rs]), 1e3 * np.mean([x['time_tucket_cut'] for x in rs])))
+            if M in (16, 32): midw.setdefault(M, []).append((100 * (po[-1][1] - 1), 100 * (pc[-1][1] - 1)))
+        sub_ = [x for x in R if x['M'] < max(Ms)]; ws.append(sum(x['err_ours'] < x['err_tucket_cut'] for x in sub_)); wn.append(len(sub_))
+        plots.append(r'\addplot[%s,mark=*,mark size=1.2pt] coordinates {%s};' % (dcol[n], ' '.join('(%d,%.5g)' % (M, v) for M, v in po)))
+        plots.append(r'\addlegendentry{%s}' % n)
+        plots.append(r'\addplot[%s,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {%s};' % (dcol[n], ' '.join('(%d,%.5g)' % (M, v) for M, v in pc)))
+    fig = r"""\begin{tikzpicture}
+\begin{axis}[width=\columnwidth,height=0.6\columnwidth,xmode=log,log basis x=2,ymode=log,
+  xlabel={width $M$ of the range of mode 2},ylabel={error / error of Tucker-ALS},xtick={2,4,8,16,32,64},
+  xticklabels={2,4,8,16,32,64},tick label style={font=\scriptsize},label style={font=\scriptsize},
+  legend style={font=\tiny,at={(0.98,0.95)},anchor=north east,row sep=-1pt},legend cell align=left]
+%s
+\addlegendimage{black,mark=*,mark size=1.2pt}\addlegendentry{\ours{} (ours)}
+\addlegendimage{black,dashed,mark=o,mark size=1.2pt}\addlegendentry{TUCKET-cut}
+\end{axis}
+\end{tikzpicture}
+""" % '\n'.join(plots)
+    open(os.path.join(SEC, 'gen_width.tex'), 'w').write(fig)
+    macro('wdTwoOurs', rng(m2o, lambda v: '%.1f' % v)); macro('wdTwoCut', rng(m2c, lambda v: '%.0f' % v))
+    macro('wdFullOurs', rng(wideo, lambda v: '%.1f' % v)); macro('wdFullCut', rng(widec, lambda v: '%.1f' % v))
+    macro('wdWins', '%d of %d' % (sum(ws), sum(wn))); macro('wdFullWins', '%d of %d' % (sum(fw_w), sum(fw_n)))
+    macro('wdLatOursFull', rng([a for a, b in fwl], num)); macro('wdLatCutFull', rng([b for a, b in fwl], num))
+    for M, name in ((16, 'Sixteen'), (32, 'ThirtyTwo')):
+        macro('wd%sOurs' % name, rng([a for a, b in midw[M]], lambda v: '%.1f' % v))
+        macro('wd%sCut' % name, rng([b for a, b in midw[M]], lambda v: '%.0f' % v))
+    sd = [load(os.path.join(DATA, 'real', 'subms_%s.json' % n)) for n in ('Traffic', 'AirQuality')]
+    if all(sd): macro('subDiff', '$' + sci(max(x['diff'] for z in sd for x in z)) + '$')
+    if all(sd): macro('subSpeed', rng([np.mean([x['t_ms'] for x in z]) / np.mean([x['t_sub'] for x in z]) for z in sd], lambda v: '%.1f' % v))
+    if all(sd): macro('subN', str(len(sd[0])))
+
 with open(os.path.join(SEC, 'gen_numbers.tex'), 'w') as f:
     f.write('% generated by tools/make_tables.py\n')
     for k, v in sorted(macros.items()): f.write('\\newcommand{\\%s}{%s}\n' % (k, v))

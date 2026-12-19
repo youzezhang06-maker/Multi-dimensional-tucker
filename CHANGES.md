@@ -86,3 +86,29 @@ algorithmic regular papers for "precise pseudocode" and allows 12 pages excludin
   Workloads, Metrics, Implementation and environment; subsections Exactness, Efficiency of STITCH and Inserts, Accuracy and
   Latency of Queries, Scalability on Synthetic Streams.
 - Section 10 renamed "Conclusion and Future Work". No result or number changed.
+- Follow-up after the first Overleaf build: Figure 1 and Table 1 now come after the first paragraph of the introduction.
+  Placed before it, they left a gap between the abstract and the PVLDB blocks on page 1.
+
+## Final method: direct time leaves, subspace Multi-Stitch with HOSVD start (2026-12-18)
+- Method (Sections 4-6): every block of a new time leaf is decomposed directly by Tucker-ALS (no STITCH along query
+  modes); STITCH along time and the query Multi-Stitch run in the span of the blocks' factors (Algorithm 3, now
+  "SubMultiStitch") and start from a HOSVD computed in that span (new Lemma 6.2); a query runs one sweep; queries
+  that restrict no mode split the longest complete hits up to a budget of B = 16 blocks (Algorithm 1). Algorithm 2
+  rewritten. Exactness theorem stated for the same start (e.g. the same HOSVD start).
+- Analysis (Section 7): leaf term rD^{p-1} -> rD^{p-1} log^q(2D) in Theorems 7.3 and 7.4 and Table 1; new
+  Proposition 7.2 (query time with subspace Multi-Stitch: the terms in L, M, D carry r^2); Lemma 6.4 covers the HOSVD
+  start; nested time-factor expansion tightened to O(2^h r^2); note on explicit time factors (implementation);
+  operation counts recomputed for the new design (amortized 3.7-26x the bound, worst case 4.3-74x; subspace/usual
+  median 75% amortized, 1.8% worst case; no setting more expensive).
+- Experiments (Section 8): new results data/real/q1v2_*.json and subms_*.json; Table 5 (build: new design vs.
+  static nodes by STITCH) and Table 6 (queries, incl. "Ours faster") regenerated, Figure 1 from the new width set.
+  MD-TUCKET is more accurate than TUCKET-cut in 120/120 random queries (median excess 1.4-2.0% vs 4.3-14.8%), in
+  398/398 width queries with M < 64 and in 77/80 full-width queries; faster in 102/120 random queries (1.4-2.7x on
+  average). Tucker-ALS remains the most accurate in every query. Build 1.11-1.23x faster than stitching static nodes
+  with subspace STITCH; the slowest insert is 1.5-2.2x faster than with the usual STITCH but 0.77-1.17x of subspace
+  STITCH with nested factors (explicit time factors), stated in the text. Remark that the subspace/HOSVD techniques
+  also apply to TUCKET's query; the baseline uses TUCKET's published algorithm.
+- Timing: MD-TUCKET and TUCKET-cut fastest of three alternating rounds; Tucker-ALS timed once in the earlier run of
+  the same queries on the same machine (stated in Metrics).
+- Abstract, introduction (approach, contributions, Table 1), related work and conclusion updated and shortened to keep
+  the body within 12 pages (Libertine test build: references start on page 12).
