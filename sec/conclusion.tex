@@ -3,11 +3,10 @@
 
 We studied multi-dimensional range queries of Tucker decomposition over tensor time series. \ours{} nests complete segment
 trees over the query modes inside TUCKET's stream segment tree, decomposes the blocks of every new time step directly from
-the data, and combines the blocks of a query by a block-form HOOI. We showed that STITCH and this HOOI run exactly in the
-span of the factors of their inputs, where they can also be started from a HOSVD; this removes the $\log T$ term from the
-amortized insert cost and lowers the powers of $r$ in the insert and query costs. On four real tensor streams, \ours{} was
+the data, and combines the blocks of a query by a block-form HOOI, which, like STITCH, runs exactly in the span of the
+factors of its inputs and can be started from a HOSVD there. On four real tensor streams, \ours{} was
 more accurate than cutting TUCKET's decompositions in \qoWins{} random queries (median excess error \qoMedOurs\% against
 \qoMedCut\%), \qoCutRatio$\times$ faster on average, and \qoLatRatioBig$\times$ faster than Tucker-ALS on the three larger
-data sets. The price is a slower insert, \inRatio$\times$ that of TUCKET on average, because every time node holds
-$2D-1$ decompositions per query mode instead of one. Remaining directions are a compiled implementation, lowering the factor $D^q$ of the insert cost, for example by
-building rarely used combinations lazily, and query modes without a natural order of indices.
+data sets, at the price of inserts \inRatio$\times$ as slow as TUCKET's, since every time node holds $2D-1$
+decompositions per query mode. Future work includes lowering this factor, for example by building rarely used
+combinations lazily, and query modes without a natural order of indices.

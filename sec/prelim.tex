@@ -25,7 +25,7 @@ $r\times\cdots\times r$.
 \paragraph{HOOI} The higher-order orthogonal iteration~\cite{delathauwer2000hooi} (HOOI, also called Tucker-ALS) starts
 from initial factors, for example those of the higher-order SVD~\cite{delathauwer2000hosvd}, and sweeps over the modes. When
 it updates mode $n$, it sets $\mat{U}^{(n)}$ to the leading $\rho_n$ left singular vectors of
-$\unf_n\big(\X\times_{m\ne n}\mat{U}^{(m)\top}\big)$. It stops when the fit $\|\G\|_F/\|\X\|_F$ changes by less than a
+$\unf_n\big(\X\times_{m\ne n}\mat{U}^{(m)\top}\big)$. It stops when the fit $\|\G\|_F^2/\|\X\|_F^2$ changes by less than a
 tolerance between two sweeps, or after a maximum number of sweeps.
 
 \subsection{TUCKET}

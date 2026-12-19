@@ -147,6 +147,5 @@ $p\in\{3,4,5\}$, every $q<p$, $r\in\{2,4,8\}$, $D$ between 8 and 256, and $T\in\
 \sstitch{}, the exact amortized count is between 3.7 and 26 times the bound of Theorem~\ref{thm:insert-sub}, and for a fixed
 setting this factor changes by at most $1.1\%$ as $T$ grows from $2^8$ to $2^{20}$; for the worst case the factor is between
 4.3 and 74 and changes by at most a factor of 1.7. The amortized count with \sstitch{} is between $8.5\%$ and $100\%$ of the
-count with the usual STITCH (median $75\%$), and the worst-case count between $0.001\%$ and $100\%$ (median $1.8\%$). Because
-a basis is used only where it is smaller than the mode, no setting becomes more expensive. The saving is smallest when the
-Tucker-ALS of the new time leaf, the term $rD^{p-1}\log^q(2D)$, dominates.
+count with the usual STITCH (median $75\%$), and the worst-case count between $0.001\%$ and $100\%$ (median $1.8\%$); no
+setting becomes more expensive.

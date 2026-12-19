@@ -103,39 +103,6 @@ thread. The full-stream runs of TUCKET use a Linux virtual machine with 4 cores 
 processor and 6~GB of memory; all other experiments use a Linux server with an Intel Xeon processor at 2.3~GHz and 7~GB of
 memory. Compared methods always run on the same machine under the same load.
 
-\subsection{Exactness of the Subspace Versions}
-\label{sec:exp-exact}
-In 200 STITCHes with random shapes, widths and concatenation modes, the outputs of the two versions differ by at most
-$1.5\times10^{-13}$ relative to their norm, and both versions stop after the same number of sweeps. On all synthetic
-streams, the reconstruction errors of the sampled stored blocks agree up to \syDiff{}. On real data, the stored nodes of the
-full streams have the same errors up to \qzDiff{}. In the variant of \ours{} with stitched static nodes, built with either
-version of STITCH, the answers to the multi-dimensional queries differ by at most $1.4\times10^{-13}$ in relative Frobenius
-norm on Traffic, USStock and KRStock, and by at most \qoDiff{} on AirQuality, consistent with the amplification of rounding
-by nearly tied singular values (Section~\ref{sec:substitch}); their relative errors agree to $10^{-10}$. For Multi-Stitch, we run the usual and the subspace version on
-the blocks of the \subN{} random and width queries of Traffic and of AirQuality, from the same random starting factors and
-with TUCKET's stopping rule: the answers differ by at most \subDiff{} in relative Frobenius norm, and the subspace version is
-\subSpeed$\times$ faster on average.
-
-\subsection{Efficiency of STITCH and Inserts}
-\label{sec:exp-cost}
-
-\begin{figure}[t]
-\centering
-\input{sec/gen_bench}
-\caption{Time of one STITCH along time of two children with random factors, 10 sweeps. Solid: usual STITCH; dashed:
-\sstitch{}.}
-\Description{Two log-log line charts of time in milliseconds against the time length of the merged node. The solid lines of
-the usual STITCH rise with the time length and with the static mode size D, while the dashed lines of subspace STITCH stay
-flat at a few milliseconds.}
-\label{fig:bench}
-\end{figure}
-
-\paragraph{One STITCH} Figure~\ref{fig:bench} times one STITCH along time of two children whose time lengths add up to
-16 to 4096, with all 10 sweeps executed. The usual STITCH becomes slower as the time length grows, because its matrix
-$\mat{Z}^{(1)}$ has one row per time step, and as $D$ grows. \Sstitch{} takes \bsRestr~ms in every setting: it never touches
-the time mode, and it touches every static mode only in one QR factorization and one mapping back. The speedup is
-\bsSpeedup$\times$, and \bsSpeedupLong$\times$ for time length \bsLongest.
-
 \begin{table*}[t]
 \caption{TUCKET ($q=0$) on the full real streams: total STITCH time, total insert time (including the Tucker-ALS of every
 new slice), and the slowest single insert, with the usual STITCH and with \sstitch{}.}
@@ -149,13 +116,6 @@ Data set & $T$ & usual & subspace & speedup & usual & subspace & speedup & usual
 \rows{sec/gen_q0.tex}
 \end{tabular}
 \end{table*}
-
-\paragraph{TUCKET on full streams} Table~\ref{tab:q0} shows the inserts of TUCKET on the four real streams. \Sstitch{}
-reduces the total STITCH time by \qzStitch$\times$ and the slowest insert, which completes the most nodes, by
-\qzWorst$\times$. The gain in STITCH time is largest on USStock and KRStock, whose mode 2 is long (4347 and 3432
-companies): the usual STITCH computes singular vectors with thousands of rows on this mode. On AirQuality, with the longest
-stream, the gain comes from the time mode. The total insert time drops by \qzInsert$\times$; what remains is mostly the
-Tucker-ALS of the new slice (\qzLeafShare\% of the insert time with the usual STITCH), which no STITCH variant can avoid.
 
 \begin{table*}[t]
 \caption{Insert latency on the long real slices (whole stream, 64 indices of mode~2), measured in the same run: mean, 99th
@@ -173,19 +133,18 @@ Data set & $T$ & mean & p99 & max & total & mean & p99 & max & total & mean & ma
 \end{tabular}
 \end{table*}
 
-\paragraph{\ours{} against the baselines} Table~\ref{tab:q1build} compares the inserts of \ours{} with those of TUCKET.
-Supporting ranges on mode~2 has a price that no implementation removes: every time node of \ours{} holds $2\cdot64-1=127$
-decompositions instead of one, so an insert of \ours{} takes \inMeanOurs~ms on average, \inRatio$\times$ as long as with
-published TUCKET and \inRatioFast$\times$ as long as with fast TUCKET. Per maintained decomposition, it is \inPerDec$\times$
-cheaper than published TUCKET, because all combinations of a static level share one batched SVD or STITCH; without
-batching, our inserts were \inUnbatched$\times$ slower. The slowest insert completes up to 13 time nodes, each with 127
-STITCHes, and takes \inMaxOurs~ms, against \inMaxTk~ms for published TUCKET. Against Tucker-ALS, the other method that
-answers accurately, the cost is recovered quickly: the time that one query saves (Table~\ref{tab:q1query}) pays for
-\inBreak{} inserts, so \ours{} spends less time in total whenever there is at least one query per \inBreak{} inserts. Decomposing the blocks of a time leaf directly also costs no build time: with the same unbatched
-implementation, it was \qbTotalSub$\times$ faster overall than stitching the static nodes with \sstitch{}.
-
-\subsection{Accuracy and Latency of Queries}
-\label{sec:exp-query}
+\subsection{Exactness of the Subspace Versions}
+\label{sec:exp-exact}
+In 200 STITCHes with random shapes, widths and concatenation modes, the outputs of the two versions differ by at most
+$1.5\times10^{-13}$ relative to their norm, and both versions stop after the same number of sweeps. On all synthetic
+streams, the reconstruction errors of the sampled stored blocks agree up to \syDiff{}. On real data, the stored nodes of the
+full streams have the same errors up to \qzDiff{}. In the variant of \ours{} with stitched static nodes, built with either
+version of STITCH, the answers to the multi-dimensional queries differ by at most $1.4\times10^{-13}$ in relative Frobenius
+norm on Traffic, USStock and KRStock, and by at most \qoDiff{} on AirQuality, consistent with the amplification of rounding
+by nearly tied singular values (Section~\ref{sec:substitch}); their relative errors agree to $10^{-10}$. For Multi-Stitch, we run the usual and the subspace version on
+the blocks of the \subN{} random and width queries of Traffic and of AirQuality, from the same random starting factors and
+with TUCKET's stopping rule: the answers differ by at most \subDiff{} in relative Frobenius norm, and the subspace version is
+\subSpeed$\times$ faster on average.
 
 \begin{table*}[t]
 \caption{Random multi-dimensional range queries on the long real slices (30 queries per data set). Relative error
@@ -204,19 +163,55 @@ Data set & ALS & Ours & Cut & Ours & Cut & better & Ours & Cut & ALS & faster\\
 \end{tabular}
 \end{table*}
 
+\subsection{Efficiency of STITCH and Inserts}
+\label{sec:exp-cost}
+
+\begin{figure}[t]
+\centering
+\input{sec/gen_bench}
+\caption{Time of one STITCH along time of two children with random factors, 10 sweeps. Solid: usual STITCH; dashed:
+\sstitch{}.}
+\Description{Two log-log line charts of time in milliseconds against the time length of the merged node. The solid lines of
+the usual STITCH rise with the time length and with the static mode size D, while the dashed lines of subspace STITCH stay
+flat at a few milliseconds.}
+\label{fig:bench}
+\end{figure}
+
+\paragraph{One STITCH} Figure~\ref{fig:bench} times one STITCH along time of two children whose time lengths add up to
+16 to 4096, with all 10 sweeps executed. The usual STITCH becomes slower as the time length and $D$ grow, while \sstitch{}
+takes \bsRestr~ms in every setting, since it never touches the time mode. The speedup is \bsSpeedup$\times$, and
+\bsSpeedupLong$\times$ for time length \bsLongest.
+
+\paragraph{TUCKET on full streams} Table~\ref{tab:q0} shows the inserts of TUCKET on the four real streams. \Sstitch{}
+reduces the total STITCH time by \qzStitch$\times$ and the slowest insert, which completes the most nodes, by
+\qzWorst$\times$. The gain in STITCH time is largest on USStock and KRStock, whose mode 2 is long (4347 and 3432
+companies): the usual STITCH computes singular vectors with thousands of rows on this mode. On AirQuality, with the longest
+stream, the gain comes from the time mode. The total insert time drops by \qzInsert$\times$; what remains is mostly the
+Tucker-ALS of the new slice (\qzLeafShare\% of the insert time with the usual STITCH), which no STITCH variant can avoid.
+
+\paragraph{\ours{} against the baselines} Table~\ref{tab:q1build} compares the inserts of \ours{} with those of TUCKET.
+Supporting ranges on mode~2 has a price that no implementation removes: every time node of \ours{} holds $2\cdot64-1=127$
+decompositions instead of one, so an insert of \ours{} takes \inMeanOurs~ms on average, \inRatio$\times$ as long as with
+published TUCKET and \inRatioFast$\times$ as long as with fast TUCKET. Per maintained decomposition, it is \inPerDec$\times$
+cheaper, because all combinations of a static level share one batched SVD or STITCH (without batching, our inserts were
+\inUnbatched$\times$ slower). The slowest insert takes \inMaxOurs~ms, against \inMaxTk~ms for published TUCKET. Against Tucker-ALS, the other method that
+answers accurately, the cost is recovered quickly: the time that one query saves (Table~\ref{tab:q1query}) pays for
+\inBreak{} inserts, so \ours{} spends less time in total whenever there is at least one query per \inBreak{} inserts. Decomposing the blocks of a time leaf directly also costs no build time: with the same unbatched
+implementation, it was \qbTotalSub$\times$ faster overall than stitching the static nodes with \sstitch{}.
+
+\subsection{Accuracy and Latency of Queries}
+\label{sec:exp-query}
+
 \paragraph{Accuracy} Table~\ref{tab:q1query} compares the answers to the random queries. \ours{} is more accurate than
 TUCKET-cut in \qoWins{} random queries; its median excess error is \qoMedOurs\%, against \qoMedCut\% for TUCKET-cut.
 Figure~\ref{fig:width} shows why: the narrower the range of mode~2, the fewer rows of factors fitted to all 64 indices a cut
-keeps. For ranges wider
-than the target rank, the median excess error of TUCKET-cut is \wdSixteenCut\% at $M=16$ and \wdThirtyTwoCut\% at $M=32$,
-against \wdSixteenOurs\% and \wdThirtyTwoOurs\% for \ours{}, which answers from blocks that were decomposed on their own.
+keeps. At $M=16$ and $M=32$, the median excess error of TUCKET-cut is \wdSixteenCut\% and \wdThirtyTwoCut\%, against
+\wdSixteenOurs\% and \wdThirtyTwoOurs\% for \ours{}.
 For $M\le8$, below the target rank, the reference error becomes very small and the excess error of TUCKET-cut very large
 (up to \wdTwoCut\% at $M=2$), while \ours{} stays at \wdTwoOurs\%. Across the width set, \ours{} is more accurate in \wdWins{} queries with $M<64$.
-When the range covers all of mode~2 ($M=64$), both methods use time nodes whose leaves were decomposed by Tucker-ALS on the
-whole slice, and nothing is cut along mode~2. \ours{} is still more accurate in \wdFullWins{} of these queries (median excess
-error \wdFullOurs\% against \wdFullCut\%), because it starts its STITCHes and its query from the HOSVD and splits the longest
-hits into finer blocks (Section~\ref{sec:query}); it answers them in \wdLatOursFull~ms, against \wdLatCutFull~ms for
-TUCKET-cut. Tucker-ALS on the box remains the most accurate method in every query.
+When the range covers all of mode~2 ($M=64$), nothing is cut along mode~2, and \ours{} is still more accurate in
+\wdFullWins{} queries (median excess error \wdFullOurs\% against \wdFullCut\%), because of its HOSVD starts and the split
+hits (Section~\ref{sec:query}); it answers them in \wdLatOursFull~ms, against \wdLatCutFull~ms. Tucker-ALS on the box remains the most accurate method in every query.
 
 \paragraph{Latency} \ours{} answers a random query in \qoLatOurs~ms on average and TUCKET-cut in \qoLatCut~ms, so \ours{} is
 \qoCutRatio$\times$ faster on average and faster in \qoFaster{} queries, although it combines $O(\log L\log M)$ blocks
@@ -226,9 +221,7 @@ and on ranges of mode~2 with many canonical pieces, where \ours{} has the most b
 same techniques would speed up TUCKET-cut as well (Proposition~\ref{prop:query-sub}), but its accuracy is limited by the cuts
 along mode~2 (Figure~\ref{fig:width}). Tucker-ALS takes \qoLatALS~ms on average, which is \qoLatRatio$\times$ the average
 latency of \ours{} (\qoLatRatioBig$\times$ on Traffic, USStock and KRStock, where the median over queries is
-\qoLatRatioMedBig$\times$). Most of this time goes into the HOSVD start on the whole box, which Tucker-ALS with TUCKET's
-settings performs as well. The latency of Tucker-ALS grows with the volume of the box, whereas that of \ours{} grows with the
-number of blocks and the side lengths of the box.
+\qoLatRatioMedBig$\times$); it grows with the volume of the box, that of \ours{} with the number of blocks.
 
 \subsection{Scalability on Synthetic Streams}
 \label{sec:exp-scale}
@@ -253,6 +246,4 @@ speedup grows with the length of the stream, \syTucketSpeedup$\times$ for $T$ fr
 takes \syTucketPerOrig~ms and grows with $\log T$, while \sstitch{} stays at \syTucketPerSub~ms, as predicted by
 Theorems~\ref{thm:insert} and~\ref{thm:insert-sub}: the amortized term $r^{2p-2}\log T$ disappears. At $T=4096$ the total
 insert time, including the Tucker-ALS of every slice, drops from \syTucketTotal{}. For \ours{} ($q=1$, $r=8$) at
-$T=\syNestedT$, the speedup grows with $D$: \syNestedByD. It is smaller than for $q=0$, because most STITCHes of \ours{} involve only short modes
-(static nodes and time nodes near the leaves), on which the basis would not be smaller and the original coordinates are
-kept. In all settings the errors of the stored blocks are within \syGap\% of those of Tucker-ALS on the same blocks.
+$T=\syNestedT$, the speedup grows with $D$: \syNestedByD. It is smaller than for $q=0$, because most STITCHes of \ours{} involve only short modes, where no basis is used. In all settings the errors of the stored blocks are within \syGap\% of those of Tucker-ALS on the same blocks.

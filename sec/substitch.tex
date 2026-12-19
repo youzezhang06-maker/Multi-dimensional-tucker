@@ -28,9 +28,9 @@ column space of the matrix.
 Let $\mat{Q}_{n,j}$ have orthonormal columns spanning $\mathcal{S}_{n,j}$ (or a larger space if the factors' columns are
 linearly dependent), for example from a thin QR factorization $[\mat{V}^{(n)}_b]_b=\mat{Q}_{n,j}\mat{R}_{n,j}$, and write
 $\mat{V}^{(n)}_b=\mat{Q}_{n,j}\mat{F}^{(n)}_b$, where the \emph{coordinates} $\mat{F}^{(n)}_b$ are column blocks of
-$\mat{R}_{n,j}$. Let $\mat{Q}_n=\mathrm{diag}_j(\mat{Q}_{n,j})$. When segment $j$ holds a single block,
-$\mat{Q}_{n,j}=\mat{V}^{(n)}_b$ and $\mat{F}^{(n)}_b$ is an identity matrix, so nothing needs to be computed; this is the
-case of the concatenation mode of STITCH.
+$\mat{R}_{n,j}$. Let $\mat{Q}_n=\mathrm{diag}_j(\mat{Q}_{n,j})$. When segment $j$ holds a single block, its factor has
+orthonormal columns and serves as the basis itself, $\mat{Q}_{n,j}=\mat{V}^{(n)}_b$ and $\mat{F}^{(n)}_b=\mat{I}$, so nothing
+needs to be computed; this is the case of the concatenation mode of STITCH.
 
 \subsection{A HOSVD Start in the Small Coordinates}
 \label{sec:hosvd-start}
@@ -73,17 +73,19 @@ eigenvectors multiplied by $\mat{Q}_n$.
 \label{alg:substitch}
 \small
 \begin{algorithmic}[1]
-\Require decompositions $(\Hc_b;\mat{V}^{(1)}_b,\dots,\mat{V}^{(p)}_b)$ of blocks $b$ on a grid of segments; result
-widths $\rho_1,\dots,\rho_p$; at most $S$ sweeps; tolerance $\tau$
+\Require decompositions $(\Hc_b;\mat{V}^{(1)}_b,\dots,\mat{V}^{(p)}_b)$ with orthonormal factors of blocks $b$ on a grid
+of segments; result widths $\rho_1,\dots,\rho_p$; at most $S$ sweeps; stopping rule with normalizer $N$
 \Ensure decomposition $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$ of the assembled tensor $\tilde{\T{B}}$
 \For{every mode $n$ and every segment $j$ of mode $n$}
-  \If{$\sum_{b:\,j_n(b)=j}\rho_{b,n}<\ell_{n,j}$} \Comment{a basis saves work}
+  \If{segment $j$ holds a single block $b$}\label{line:trivial} \Comment{trivial basis}
+    \State $\mat{Q}_{n,j}\gets\mat{V}^{(n)}_b$; $\mat{F}^{(n)}_b\gets\mat{I}$
+  \ElsIf{$\sum_{b:\,j_n(b)=j}\rho_{b,n}<\ell_{n,j}$} \Comment{a basis saves work}
     \State $\mat{Q}_{n,j}\mat{R}_{n,j}\gets$ thin QR of $[\mat{V}^{(n)}_b]_{b:\,j_n(b)=j}$; $\mat{F}^{(n)}_b\gets$ column block of $\mat{R}_{n,j}$
   \Else
     \State $\mat{Q}_{n,j}\gets\mat{I}$; $\mat{F}^{(n)}_b\gets\mat{V}^{(n)}_b$ \Comment{original coordinates}
   \EndIf
 \EndFor
-\For{every mode $n$ with fewer than $\rho_n$ coordinates in total} \Comment{the result must fit}
+\For{every mode $n$ with fewer than $\rho_n$ coordinates in total}\label{line:guard} \Comment{the result must fit}
   \State $\mat{Q}_{n,j}\gets\mat{I}$ and $\mat{F}^{(n)}_b\gets\mat{V}^{(n)}_b$ for all segments $j$ of mode $n$
 \EndFor
 \State $n_1,\dots,n_p\gets$ the modes in order of decreasing length
@@ -95,8 +97,8 @@ widths $\rho_1,\dots,\rho_p$; at most $S$ sweeps; tolerance $\tau$
     \State $\tilde{\mat{Z}}^{(n)}\gets$ Eq.~\eqref{eq:multistitch} with $\mat{F}^{(m)}_b$ in place of $\mat{V}^{(m)}_b$ and $\tilde{\mat{U}}^{(m)}$ in place of $\mat{U}^{(m)}$
     \State $\tilde{\mat{U}}^{(n)}\gets$ leading $\rho_n$ left singular vectors of $\tilde{\mat{Z}}^{(n)}$
   \EndFor
-  \State $\G\gets\tilde{\mat{U}}^{(n_p)\top}\tilde{\mat{Z}}^{(n_p)}$, folded; $f_s\gets\|\G\|_F^2/\sum_b\|\Hc_b\|_F^2$ \Comment{fit}
-  \If{$s>1$ and $|f_s-f_{s-1}|<\tau(1-f_s)$} \textbf{break}
+  \State $\G\gets\tilde{\mat{U}}^{(n_p)\top}\tilde{\mat{Z}}^{(n_p)}$, folded; $f_s\gets\|\G\|_F^2/N$ \Comment{fit}
+  \If{$s>1$ and the stopping rule holds for $f_{s-1},f_s$} \textbf{break}
   \EndIf
 \EndFor
 \State \Return $(\G;\mat{Q}_1\tilde{\mat{U}}^{(1)},\dots,\mat{Q}_p\tilde{\mat{U}}^{(p)})$ \Comment{time factor of STITCH: optionally nested}
@@ -105,21 +107,23 @@ widths $\rho_1,\dots,\rho_p$; at most $S$ sweeps; tolerance $\tau$
 
 \emph{Subspace Multi-Stitch} (Algorithm~\ref{alg:substitch}) runs the sweeps of Multi-Stitch in these coordinates.
 \begin{enumerate}
-  \item \textbf{Bases.} For every mode and segment, a thin QR factorization of the blocks' factors gives $\mat{Q}_{n,j}$ and
-        the coordinates. A basis is used only if it has fewer columns than the segment has rows, and only if the mode keeps
-        at least $\rho_n$ coordinates; otherwise nothing would be saved (or the result would not fit), and the original
-        coordinates are kept. For STITCH, a shared mode gets the QR basis of $[\mat{V}^{(n)}_1,\mat{V}^{(n)}_2]$, and the
+  \item \textbf{Bases.} A segment with a single block uses that block's factor as its basis. For a segment with several
+        blocks, a thin QR factorization of their factors gives $\mat{Q}_{n,j}$ and the coordinates, but only if it has fewer
+        columns than the segment has rows; otherwise the original coordinates are kept. A mode that would keep fewer than
+        $\rho_n$ coordinates keeps its original coordinates on all segments, so that the result fits. For STITCH, a shared mode gets the QR basis of $[\mat{V}^{(n)}_1,\mat{V}^{(n)}_2]$, and the
         concatenation mode the block-diagonal basis with the blocks $\mat{V}^{(a)}_1$ and $\mat{V}^{(a)}_2$, which is
         never formed.
   \item \textbf{Start.} The HOSVD start of Lemma~\ref{lem:hosvd} for every mode but the longest, which is updated first;
         a given start $\mat{U}^{(n)}_0$, such as the random start of STITCH, enters as $\mat{Q}_n^\top\mat{U}^{(n)}_0$.
   \item \textbf{Sweeps.} Multi-Stitch runs unchanged on the small coordinates $\mat{F}^{(m)}_b$, in order of decreasing
         length. On mode $n$, a segment $j$ of length $\ell_{n,j}$ contributes at most $\ell_{n,j}$ rows, and at most
-        $\sum_{b:\,j_n(b)=j}\rho_{b,n}$ rows if it has a basis. The fit $f_s$ uses $\|\tilde{\T{B}}\|_F^2=\sum_b\|\Hc_b\|_F^2$ (disjoint blocks,
-        orthonormal factors); the iteration stops when $f_s$ changes by less than $\tau$ times the relative residual, or
-        after $S$ sweeps.
+        $\sum_{b:\,j_n(b)=j}\rho_{b,n}$ rows if it has a basis. The stopping rule is that of STITCH (Section~\ref{sec:prelim}:
+        $|f_s-f_{s-1}|<\tau$ with $N$ the squared norm of the data), or, in \ours{}, $|f_s-f_{s-1}|<\tau(1-f_s)$ with
+        $N=\sum_b\|\Hc_b\|_F^2=\|\tilde{\T{B}}\|_F^2$.
   \item \textbf{Map back.} Every factor is $\mat{Q}_n\tilde{\mat{U}}^{(n)}$, formed segment by segment. Along the time mode
-        of STITCH, the small matrix $\tilde{\mat{U}}^{(1)}$ itself can be stored (Section~\ref{sec:nested}).
+        of STITCH, $\mat{Q}_1=\mathrm{diag}(\mat{U}_{\mathrm{L}},\mat{U}_{\mathrm{R}})$ by the trivial bases, and line~\ref{line:guard}
+        never replaces them (Lemma~\ref{lem:cost}), so the small matrix $\tilde{\mat{U}}^{(1)}$ itself can be stored
+        (Section~\ref{sec:nested}).
 \end{enumerate}
 
 The singular vectors of a matrix are not unique when singular values coincide, so we state exactness for the generic case
@@ -128,7 +132,7 @@ in which the subspaces selected by STITCH are unique. For a factor $\mat{U}$, le
 \begin{theorem}[Exactness]
 \label{thm:exact}
 Let the usual and the subspace version of STITCH (or Multi-Stitch) start from the same factors, for example the same
-HOSVD start, and assume that whenever they update a mode $n$, either
+HOSVD start, update the modes in the same order, use the same stopping rule and normalizer $N$, and assume that whenever they update a mode $n$, either
 $\rho_n=\ell_n$ or the $\rho_n$-th singular value of $\mat{Z}^{(n)}$ is larger than the $(\rho_n+1)$-th (missing singular
 values count as $0$). Then in every sweep the two versions compute factors with the same column spaces, they stop after the same sweep, and
 their results differ only by orthogonal changes of basis within these column spaces, together with the matching change of
@@ -151,9 +155,11 @@ $\mat{P}$ (the Kronecker product of the $\mat{O}_m$). By Lemma~\ref{lem:span}, $
 orthogonal, $\mat{Z}^{(n)}$ and $\tilde{\mat{Z}}^{(n)}$ have the same singular values, and the left singular vectors of
 $\mat{Z}^{(n)}$ with nonzero singular values are $\mat{Q}_n$ times those of $\tilde{\mat{Z}}^{(n)}$. Under the assumption,
 the leading $\rho_n$-dimensional left singular subspace of $\mat{Z}^{(n)}$ is unique and, unless $\rho_n=\ell_n$ (in which
-case no basis is used on mode $n$), spanned by singular vectors with nonzero singular values; hence it equals $\mat{Q}_n$
+case $[\mat{Q}_n]$ is the whole space, since a basis smaller than its segment would leave fewer than $\rho_n$ coordinates;
+line~\ref{line:guard}), spanned by singular vectors with nonzero singular values; hence it equals $\mat{Q}_n$
 times that of $\tilde{\mat{Z}}^{(n)}$, and the coordinates agree again after the update. The two cores differ only by
-orthogonal factors, so they have the same norm, and both versions stop after the same sweep.
+orthogonal factors, so they have the same norm and the same fit $\|\G\|_F^2/N$, and both versions stop after the same
+sweep.
 \end{proof}
 
 If the assumption fails, the selected subspace is not unique for either version: with a tie at position $\rho_n$, or with
@@ -171,8 +177,8 @@ the resulting differences in Section~\ref{sec:exp-exact}.
 \label{sec:nested}
 On the time mode, the factor of a node $v$ is $\mathrm{diag}(\mat{U}_{\mathrm{L}},\mat{U}_{\mathrm{R}})\,\mat{S}_v$, where
 $\mat{U}_{\mathrm{L}}$ and $\mat{U}_{\mathrm{R}}$ are the time factors of its left and right child and $\mat{S}_v$ has at most
-$2r$ rows and $r$ columns. \Sstitch{} along time needs only the coordinates of the children's time factors, which are
-identity blocks, so inserts never form a time factor, and a node stores $O(r^2)$ numbers for its time factor instead of
+$2r$ rows and $r$ columns. \Sstitch{} along time uses the children's time factors as the bases of their segments, whose coordinates are
+identity blocks (Algorithm~\ref{alg:substitch}, line~\ref{line:trivial}), so inserts never form a time factor, and a node stores $O(r^2)$ numbers for its time factor instead of
 $O(2^hr)$. A query expands the time factor of every block it uses by pushing the small matrices down the subtree, with one
 small matrix product per node; with the true widths, this costs $O(2^hr^2)$ for a hit at level $h$ by the level sums of
 Section~\ref{sec:complexity}. The same idea
@@ -189,14 +195,16 @@ $\rho_1,\dots,\rho_p$ costs
 \[
 O\Big(\textstyle\sum_{n\ \mathrm{shared}}\ell_n\rho_n^2+r\prod_k\rho_k\Big),
 \]
-plus $O(\ell_a\rho_a^2)$ on a static concatenation mode; the time mode adds nothing. In the usual STITCH, the singular
+plus $O(\ell_a\rho_a^2)$ on a static concatenation mode; with nested time factors, the time mode adds nothing. In the usual STITCH, the singular
 vectors alone cost up to $\sum_n\ell_n\big(\prod_{m\ne n}\rho_m\big)^2$.
 \end{lemma}
 \begin{proof}
 On a shared mode of length $\ell_n$, the QR factorization and the mapping back cost $O(\ell_n\rho_n^2)$. In a sweep, the
 small matrix of mode $n$ has at most $2\rho_n$ rows and $\prod_{m\ne n}\rho_m$ columns; forming it and computing its singular
 vectors costs $O(\rho_n\prod_k\rho_k)$, and the core contractions cost $O(r\prod_k\rho_k)$. A mode that keeps its original
-coordinates has length at most $2\rho_n$ and costs the same. The HOSVD start costs no more than one sweep:
+coordinates has length at most $2\rho_n$ and costs the same. Line~\ref{line:guard} never applies to STITCH: by Section~\ref{sec:prelim},
+$\rho_n=\min(u_n,P_n)$ with $u_n=\min(r,\ell_n)$ and $P_n=\prod_{m\ne n}u_m$, so the two inputs' widths add up to at least
+the result's, as $\min(x,P)+\min(y,P)\ge\min(x+y,P)$ and $\min(u,P)+\min(u,P')\ge\min(u,P+P')$. The HOSVD start costs no more than one sweep:
 $\boldsymbol{\Gamma}_n$ has at most $2\rho_n$ rows and at most four terms, each costing $O(r\prod_k\rho_k)$, and its eigenvectors cost
 $O(\rho_n^3)\le O(\rho_n\prod_k\rho_k)$, since $\rho_n\le\prod_{m\ne n}\rho_m$.
 \end{proof}

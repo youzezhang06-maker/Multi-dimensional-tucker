@@ -132,3 +132,24 @@ algorithmic regular papers for "precise pseudocode" and allows 12 pages excludin
   sweeps in order of decreasing length (the HOSVD start covers every mode but the longest); explicit stopping test on the fit
   ||G||^2 / sum_b ||H_b||^2 with tolerance tau, after at most S sweeps (Theorem 6.3: "stop after the same sweep");
   Lemma 6.2: E_b places coordinates, not rows. Settings: STITCH along time S = 2, queries S = 1.
+
+## Algorithm 3 vs. proofs, second check (2026-12-19, v7.1)
+- Section 6.1: a single-block segment's thin QR "can be taken as" Q = V_b, F = I (Algorithm 3 computes a QR there).
+- Algorithm 3 input: factors with orthonormal columns (needed for ||B~||^2 = sum_b ||H_b||^2 and for the QR coordinates).
+- Theorem 6.3: both versions also use the same stopping rule; the case rho_n = l_n cites the guard (line 8, now labelled).
+- Lemma 6.4: "the time mode adds nothing" holds with nested time factors; added a proof that line 8 never applies to STITCH
+  (the two inputs' widths add up to at least the result's width, since rho_n = min(u_n, prod_{m != n} u_m)); checked
+  numerically on 200,000 random shapes and ranks.
+- Moved Tables 4-6 earlier in the source so they share page 11, and shortened some sentences; the body ends on page 12
+  in the Libertine test build.
+
+## Algorithm 3 vs. proofs, third check (2026-12-19, v7.2)
+- Update order: Theorem 6.3 now requires both versions to update the modes in the same order (Algorithm 3: decreasing length).
+- Stopping rule: Algorithm 3 takes the stopping rule and its normalizer N as input. STITCH as in TUCKET (Section 2):
+  |f_s - f_{s-1}| < tau with N the squared data norm; MD-TUCKET: |f_s - f_{s-1}| < tau (1 - f_s) with N = sum_b ||H_b||^2.
+  Theorem 6.3 requires the same rule and N; the fit ||G||^2 / N is then equal in both versions. Section 2: the HOOI fit is
+  ||G||^2 / ||X||^2 (squared, as implemented).
+- Nested time factors: a single-block segment now always uses the block's own factor as its basis (Algorithm 3, line 2),
+  so along time Q_1 = diag(U_L, U_R) with identity coordinates also when a child's width equals its length (before, such a
+  segment kept its original coordinates, and the stored small matrix would not have been a transfer matrix). The guard of
+  line 10 never replaces these bases for STITCH (Lemma 6.4). Same rule in mdq.py; answers unchanged (<= 7.3e-14).
