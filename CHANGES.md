@@ -112,3 +112,23 @@ algorithmic regular papers for "precise pseudocode" and allows 12 pages excludin
   the same queries on the same machine (stated in Metrics).
 - Abstract, introduction (approach, contributions, Table 1), related work and conclusion updated and shortened to keep
   the body within 12 pages (Libertine test build: references start on page 12).
+
+## Insert table, batched build, Algorithm 3 consistency (2026-12-19)
+- Insert latency vs. baselines (new Table 5, replaces the build table): MD-TUCKET vs. TUCKET (the structure TUCKET-cut answers
+  from), measured in the same run (data/real/q1v3_*.json): mean / p99 / max per insert and total. TUCKET timed as published
+  (Tucker-ALS of the slice, usual STITCH) and "fast" (truncated SVD of the slice, subspace STITCH). Tucker-ALS maintains
+  nothing. Section 8.3 states the result honestly: MD-TUCKET inserts are 4.4-7.1x slower than published TUCKET on average
+  (8.3-11.3x than fast TUCKET) because every time node holds 127 decompositions instead of one; per maintained
+  decomposition they are 17-28x cheaper; break-even against Tucker-ALS at one query per 31-313 inserts. Finding (ii) and the
+  conclusion mention the insert price.
+- Build implementation (same decompositions): a one-step block is a matrix, so its Tucker-ALS is the truncated SVD,
+  computed directly; all combinations of one static level are processed by one batched SVD / batched subspace STITCH.
+  Verified against the previous build: stored blocks agree to <= 4.9e-11, query errors to <= 8.3e-9. Inserts became
+  4.8-9.8x faster than the unbatched build. Queries (Table 6, Figure 1) now come from this run; latencies of MD-TUCKET and
+  TUCKET-cut were re-measured (both somewhat slower on the machine than in the previous run): 120/120 more accurate, faster
+  in 101/120, 1.3-2.7x on average; 297-612x faster than Tucker-ALS on the three larger data sets.
+- Algorithm 3 made consistent with the text and proofs: mode-level rule that keeps the original coordinates if a mode would
+  have fewer than rho_n coordinates (used by the remark after Theorem 6.3; now also implemented instead of an assertion);
+  sweeps in order of decreasing length (the HOSVD start covers every mode but the longest); explicit stopping test on the fit
+  ||G||^2 / sum_b ||H_b||^2 with tolerance tau, after at most S sweeps (Theorem 6.3: "stop after the same sweep");
+  Lemma 6.2: E_b places coordinates, not rows. Settings: STITCH along time S = 2, queries S = 1.

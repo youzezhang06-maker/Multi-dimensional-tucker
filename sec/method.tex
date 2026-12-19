@@ -177,6 +177,6 @@ $\textsc{Stitch}_1$ a STITCH along time.
         every combination.
 \end{enumerate}
 Decomposing only the single indices and STITCHing the other combinations along the query modes would save Tucker-ALS work,
-but every such merge truncates again, up to $\lceil\log D\rceil$ times before any merge along time, and in our
-experiments the whole build is even slower (Section~\ref{sec:exp-cost}). STITCH in step~3 is
+but every such merge truncates again, up to $\lceil\log D\rceil$ times before any merge along time. A block of one time
+step is a matrix, so its Tucker-ALS returns the truncated SVD, which can be computed directly. STITCH in step~3 is
 Algorithm~\ref{alg:substitch} with two blocks and the HOSVD start.

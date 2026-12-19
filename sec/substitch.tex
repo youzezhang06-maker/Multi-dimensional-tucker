@@ -41,8 +41,8 @@ without forming $\tilde{\T{B}}$.
 
 \begin{lemma}
 \label{lem:hosvd}
-Let $\tilde{\T{B}}_{(n)}$ denote the mode-$n$ unfolding of $\tilde{\T{B}}$, and let $\mat{E}_{b}$ place the rows of the
-segment of block $b$ on mode $n$. Then $\tilde{\T{B}}_{(n)}\tilde{\T{B}}_{(n)}^\top=\mat{Q}_n\boldsymbol{\Gamma}_n\mat{Q}_n^\top$
+Let $\tilde{\T{B}}_{(n)}$ denote the mode-$n$ unfolding of $\tilde{\T{B}}$, and let $\mat{E}_{b}$ place the coordinates
+of the segment of block $b$ among all coordinates of mode $n$. Then $\tilde{\T{B}}_{(n)}\tilde{\T{B}}_{(n)}^\top=\mat{Q}_n\boldsymbol{\Gamma}_n\mat{Q}_n^\top$
 with
 \[
 \begin{aligned}
@@ -74,24 +74,30 @@ eigenvectors multiplied by $\mat{Q}_n$.
 \small
 \begin{algorithmic}[1]
 \Require decompositions $(\Hc_b;\mat{V}^{(1)}_b,\dots,\mat{V}^{(p)}_b)$ of blocks $b$ on a grid of segments; result
-widths $\rho_1,\dots,\rho_p$; number of sweeps
-\Ensure decomposition $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$ of the assembled tensor
+widths $\rho_1,\dots,\rho_p$; at most $S$ sweeps; tolerance $\tau$
+\Ensure decomposition $(\G;\mat{U}^{(1)},\dots,\mat{U}^{(p)})$ of the assembled tensor $\tilde{\T{B}}$
 \For{every mode $n$ and every segment $j$ of mode $n$}
-  \If{$\sum_{b:\,j_n(b)=j}\rho_{b,n}$ is smaller than the length of segment $j$} \Comment{a basis saves work}
+  \If{$\sum_{b:\,j_n(b)=j}\rho_{b,n}<\ell_{n,j}$} \Comment{a basis saves work}
     \State $\mat{Q}_{n,j}\mat{R}_{n,j}\gets$ thin QR of $[\mat{V}^{(n)}_b]_{b:\,j_n(b)=j}$; $\mat{F}^{(n)}_b\gets$ column block of $\mat{R}_{n,j}$
   \Else
     \State $\mat{Q}_{n,j}\gets\mat{I}$; $\mat{F}^{(n)}_b\gets\mat{V}^{(n)}_b$ \Comment{original coordinates}
   \EndIf
 \EndFor
-\For{every mode $n$ except the longest} \Comment{HOSVD start (Lemma~\ref{lem:hosvd})}
+\For{every mode $n$ with fewer than $\rho_n$ coordinates in total} \Comment{the result must fit}
+  \State $\mat{Q}_{n,j}\gets\mat{I}$ and $\mat{F}^{(n)}_b\gets\mat{V}^{(n)}_b$ for all segments $j$ of mode $n$
+\EndFor
+\State $n_1,\dots,n_p\gets$ the modes in order of decreasing length
+\For{$n=n_2,\dots,n_p$} \Comment{HOSVD start (Lemma~\ref{lem:hosvd})}
   \State $\tilde{\mat{U}}^{(n)}\gets$ leading $\rho_n$ eigenvectors of $\boldsymbol{\Gamma}_n$
 \EndFor
-\For{the given number of sweeps, longest mode first}
-  \For{$n=1,\dots,p$}
+\For{$s=1,\dots,S$}
+  \For{$n=n_1,\dots,n_p$}
     \State $\tilde{\mat{Z}}^{(n)}\gets$ Eq.~\eqref{eq:multistitch} with $\mat{F}^{(m)}_b$ in place of $\mat{V}^{(m)}_b$ and $\tilde{\mat{U}}^{(m)}$ in place of $\mat{U}^{(m)}$
     \State $\tilde{\mat{U}}^{(n)}\gets$ leading $\rho_n$ left singular vectors of $\tilde{\mat{Z}}^{(n)}$
   \EndFor
-  \State $\G\gets$ core from the last update
+  \State $\G\gets\tilde{\mat{U}}^{(n_p)\top}\tilde{\mat{Z}}^{(n_p)}$, folded; $f_s\gets\|\G\|_F^2/\sum_b\|\Hc_b\|_F^2$ \Comment{fit}
+  \If{$s>1$ and $|f_s-f_{s-1}|<\tau(1-f_s)$} \textbf{break}
+  \EndIf
 \EndFor
 \State \Return $(\G;\mat{Q}_1\tilde{\mat{U}}^{(1)},\dots,\mat{Q}_p\tilde{\mat{U}}^{(p)})$ \Comment{time factor of STITCH: optionally nested}
 \end{algorithmic}
@@ -105,10 +111,13 @@ widths $\rho_1,\dots,\rho_p$; number of sweeps
         coordinates are kept. For STITCH, a shared mode gets the QR basis of $[\mat{V}^{(n)}_1,\mat{V}^{(n)}_2]$, and the
         concatenation mode the block-diagonal basis with the blocks $\mat{V}^{(a)}_1$ and $\mat{V}^{(a)}_2$, which is
         never formed.
-  \item \textbf{Start.} Either the HOSVD start of Lemma~\ref{lem:hosvd}, computed for every mode but the one updated first,
-        or the random start of STITCH projected to $\mat{Q}_n^\top\mat{U}^{(n)}_0$.
-  \item \textbf{Sweeps.} Multi-Stitch runs unchanged on the small coordinates $\mat{F}^{(m)}_b$. On mode $n$, segment $j$
-        contributes at most $\min(\ell_{n,j},\sum_{b:\,j_n(b)=j}\rho_{b,n})$ rows, where $\ell_{n,j}$ is its length.
+  \item \textbf{Start.} The HOSVD start of Lemma~\ref{lem:hosvd} for every mode but the longest, which is updated first;
+        a given start $\mat{U}^{(n)}_0$, such as the random start of STITCH, enters as $\mat{Q}_n^\top\mat{U}^{(n)}_0$.
+  \item \textbf{Sweeps.} Multi-Stitch runs unchanged on the small coordinates $\mat{F}^{(m)}_b$, in order of decreasing
+        length. On mode $n$, a segment $j$ of length $\ell_{n,j}$ contributes at most $\ell_{n,j}$ rows, and at most
+        $\sum_{b:\,j_n(b)=j}\rho_{b,n}$ rows if it has a basis. The fit $f_s$ uses $\|\tilde{\T{B}}\|_F^2=\sum_b\|\Hc_b\|_F^2$ (disjoint blocks,
+        orthonormal factors); the iteration stops when $f_s$ changes by less than $\tau$ times the relative residual, or
+        after $S$ sweeps.
   \item \textbf{Map back.} Every factor is $\mat{Q}_n\tilde{\mat{U}}^{(n)}$, formed segment by segment. Along the time mode
         of STITCH, the small matrix $\tilde{\mat{U}}^{(1)}$ itself can be stored (Section~\ref{sec:nested}).
 \end{enumerate}

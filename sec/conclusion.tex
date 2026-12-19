@@ -8,5 +8,6 @@ span of the factors of their inputs, where they can also be started from a HOSVD
 amortized insert cost and lowers the powers of $r$ in the insert and query costs. On four real tensor streams, \ours{} was
 more accurate than cutting TUCKET's decompositions in \qoWins{} random queries (median excess error \qoMedOurs\% against
 \qoMedCut\%), \qoCutRatio$\times$ faster on average, and \qoLatRatioBig$\times$ faster than Tucker-ALS on the three larger
-data sets. Remaining directions are a compiled implementation, lowering the factor $D^q$ of the insert cost, for example by
+data sets. The price is a slower insert, \inRatio$\times$ that of TUCKET on average, because every time node holds
+$2D-1$ decompositions per query mode instead of one. Remaining directions are a compiled implementation, lowering the factor $D^q$ of the insert cost, for example by
 building rarely used combinations lazily, and query modes without a natural order of indices.

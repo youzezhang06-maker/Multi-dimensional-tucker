@@ -250,11 +250,17 @@ for M, name in ((16, 'Sixteen'), (32, 'ThirtyTwo')):
 def v2(n):
     fs = sorted(glob.glob(os.path.join(DATA, 'real', 'q1v2_%s_*_64.json' % n)))
     return load(fs[-1]) if fs else None
+def v3(n):
+    # data/real/q1v3_<name>_<T>_64.json: batched build (same decompositions), insert latency of MD-TUCKET and TUCKET in the
+    # same run, and all queries (incl. full width) answered from that build; supersedes the query rows of q1v2
+    fs = sorted(glob.glob(os.path.join(DATA, 'real', 'q1v3_%s_*_64.json' % n)))
+    return load(fs[-1]) if fs else None
+def qsrc(n): return v3(n) or v2(n)
 if all(v2(n) for n in NAMES):
     rbs, rms, rleaf = [], [], []
     qrows, brows, med_o, med_c, wins, fast, nq, lo_, lc_, la_, rb, rm, flo = [], [], [], [], [], [], [], [], [], [], [], [], (lambda v: '%d' % int(math.floor(v)))
     for n in NAMES:
-        d = v2(n); old = full(n); R = [x for x in d['query_rows'] if x['set'] == 'random' and ok(x)]
+        d = v2(n); old = full(n); R = [x for x in qsrc(n)['query_rows'] if x['set'] == 'random' and ok(x)]
         ea = np.array([x['err_als'] for x in R]); eo = np.array([x['err_ours'] for x in R]); ec = np.array([x['err_tucket_cut'] for x in R])
         to = np.array([x['time_ours'] for x in R]) * 1e3; tc = np.array([x['time_tucket_cut'] for x in R]) * 1e3; ta = np.array([x['time_als'] for x in R]) * 1e3
         xo, xc = 100 * (eo / ea - 1), 100 * (ec / ea - 1)
@@ -272,7 +278,25 @@ if all(v2(n) for n in NAMES):
             n, d['T'], num(b['leaf_s']), num(b['time_s']), num(tot_f), num(b['insert_max_s'], 1e3),
             num(tot_i), num(tot_s), num(bo['insert_max_s'], 1e3), num(bs['insert_max_s'], 1e3)))
     open(os.path.join(SEC, 'gen_q1query.tex'), 'w').write('\n'.join(qrows) + '\n\\bottomrule\n')
-    open(os.path.join(SEC, 'gen_q1build.tex'), 'w').write('\n'.join(brows) + '\n\\bottomrule\n')
+    if all(v3(n) for n in NAMES):
+        irows, rat, ratf, perdec, brk, unb, mxo, mxt, mo, mt = [], [], [], [], [], [], [], [], [], []
+        ncomb = 2 * 64 - 1
+        for n, lo, la in zip(NAMES, lo_, la_):
+            I = v3(n)['insert']; m, t, f = I['md'], I['tucket'], I['tucket_fast']
+            irows.append(r'%s & %d & %s & %s & %s & %s & %s & %s & %s & %s & %s & %s \\' % (
+                n, v3(n)['T'], num(m['mean_ms']), num(m['p99_ms']), num(m['max_ms']), num(m['total_s']),
+                num(t['mean_ms']), num(t['p99_ms']), num(t['max_ms']), num(t['total_s']), num(f['mean_ms']), num(f['max_ms'])))
+            rat.append(m['mean_ms'] / t['mean_ms']); ratf.append(m['mean_ms'] / f['mean_ms'])
+            perdec.append(t['mean_ms'] / (m['mean_ms'] / ncomb)); brk.append((la - lo) / m['mean_ms'])
+            unb.append(v2(n)['build']['insert_mean_s'] * 1e3 / m['mean_ms']); mxo.append(m['max_ms']); mxt.append(t['max_ms'])
+            mo.append(m['mean_ms']); mt.append(t['mean_ms'])
+        open(os.path.join(SEC, 'gen_q1build.tex'), 'w').write('\n'.join(irows) + '\n\\bottomrule\n')
+        f1 = lambda v: '%.1f' % v
+        macro('inRatio', rng(rat, f1)); macro('inRatioFast', rng(ratf, f1)); macro('inPerDec', rng(perdec, flo))
+        macro('inBreak', rng(brk, flo)); macro('inUnbatched', rng(unb, f1)); macro('inMaxOurs', rng(mxo, num))
+        macro('inMaxTk', rng(mxt, num)); macro('inMeanOurs', rng(mo, num)); macro('inMeanTk', rng(mt, num))
+    else:
+        open(os.path.join(SEC, 'gen_q1build.tex'), 'w').write('\n'.join(brows) + '\n\\bottomrule\n')
     macro('qoMedOurs', rng(med_o, lambda v: '%.1f' % v)); macro('qoMedCut', rng(med_c, lambda v: '%.1f' % v))
     macro('qoWins', '%d of %d' % (sum(wins), sum(nq))); macro('qoFaster', '%d of %d' % (sum(fast), sum(nq)))
     macro('qoLatOurs', rng(lo_, num)); macro('qoLatCut', rng(lc_, num)); macro('qoLatALS', rng(la_, num))
@@ -282,7 +306,7 @@ if all(v2(n) for n in NAMES):
     meds = []
     for n in NAMES:
         if n == 'AirQuality': continue
-        R = [x for x in v2(n)['query_rows'] if x['set'] == 'random' and ok(x)]
+        R = [x for x in qsrc(n)['query_rows'] if x['set'] == 'random' and ok(x)]
         meds.append(float(np.median([x['time_als'] / x['time_ours'] for x in R])))
     macro('qoLatRatioMedBig', rng(meds, flo))
     macro('qbTotal', rng(rb, lambda v: '%.2f' % v)); macro('qbMax', rng(rm, lambda v: '%.1f' % v))
@@ -293,7 +317,7 @@ if all(v2(n) for n in NAMES):
     # width set
     plots, m2o, m2c, wideo, widec, ws, wn, fw_w, fw_n, midw, fwl = [], [], [], [], [], [], [], [], [], {}, []
     for n in NAMES:
-        R = [x for x in v2(n)['query_rows'] if x['set'] == 'width' and ok(x)]
+        R = [x for x in qsrc(n)['query_rows'] if x['set'] == 'width' and ok(x)]
         Ms = sorted({x['M'] for x in R}); po, pc = [], []
         for M in Ms:
             rs = [x for x in R if x['M'] == M]
