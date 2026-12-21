@@ -29,8 +29,8 @@ $\unf_n\big(\X\times_{m\ne n}\mat{U}^{(m)\top}\big)$. It stops when the fit $\|\
 tolerance between two sweeps, or after a maximum number of sweeps.
 
 \subsection{TUCKET}
-Let $\X_0,\X_1,\ldots$ be a stream of slices in $\mathbb{R}^{D_2\times\cdots\times D_p}$; mode $1$ is time, and modes
-$2,\dots,p$ are \emph{static}. TUCKET~\cite{qiu2024tucket} maintains a \emph{stream segment tree} over time. Each node $v$
+Let $\X_0,\X_1,\ldots$ be a stream of slices in $\mathbb{R}^{D_2\times\cdots\times D_p}$. Mode $1$ is time, and the other
+modes are \emph{static}. TUCKET~\cite{qiu2024tucket} maintains a \emph{stream segment tree} over time. Each node $v$
 covers a time range $[\sigma_v,\tau_v)$ and stores a Tucker decomposition of the subtensor $\X_{[\sigma_v,\tau_v)}$. A leaf
 covers one time step and is decomposed by Tucker-ALS when the slice arrives; an internal node is built by STITCH as soon as
 both of its children are complete. After $T$ appends, the tree has height at most $\lceil\log_2T\rceil+1$, and an append

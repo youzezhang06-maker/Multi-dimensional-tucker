@@ -1,21 +1,23 @@
 \begin{tikzpicture}
-\begin{axis}[width=\columnwidth,height=0.6\columnwidth,xmode=log,log basis x=2,ymode=log,
-  xlabel={width $M$ of the range of mode 2},ylabel={error / error of Tucker-ALS},xtick={2,4,8,16,32,64},
+\begin{axis}[width=\columnwidth,height=0.5\columnwidth,xmode=log,log basis x=2,ymode=log,
+  xlabel={length $M$ of the range of mode 2},ylabel={error / error of Tucker-ALS},xtick={2,4,8,16,32,64},
   xticklabels={2,4,8,16,32,64},tick label style={font=\scriptsize},label style={font=\scriptsize},
-  legend style={font=\tiny,at={(0.98,0.95)},anchor=north east,row sep=-1pt},legend cell align=left]
-\addplot[blue,mark=*,mark size=1.2pt] coordinates {(2,1.0121) (4,1.0146) (8,1) (16,1.0116) (32,1.0299) (64,1.0555)};
-\addlegendentry{AirQuality}
-\addplot[blue,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,5727.5) (4,191.7) (8,2.7538) (16,1.536) (32,1.1955) (64,1.0785)};
-\addplot[red!80!black,mark=*,mark size=1.2pt] coordinates {(2,1.0372) (4,1.0379) (8,1.0129) (16,1.0131) (32,1.0147) (64,1.0382)};
-\addlegendentry{Traffic}
-\addplot[red!80!black,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,1.9898) (4,1.8543) (8,1.6543) (16,1.3648) (32,1.1288) (64,1.0509)};
-\addplot[green!50!black,mark=*,mark size=1.2pt] coordinates {(2,1.0447) (4,1.0248) (8,1.0131) (16,1.0217) (32,1.0192) (64,1.0174)};
-\addlegendentry{USStock}
-\addplot[green!50!black,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,1.7386) (4,1.4395) (8,1.248) (16,1.1098) (32,1.0487) (64,1.0259)};
-\addplot[orange!90!black,mark=*,mark size=1.2pt] coordinates {(2,1.0315) (4,1.0405) (8,1.0185) (16,1.021) (32,1.0238) (64,1.0189)};
-\addlegendentry{KRStock}
-\addplot[orange!90!black,dashed,mark=o,mark size=1.2pt,forget plot] coordinates {(2,1.6811) (4,1.3752) (8,1.2192) (16,1.1327) (32,1.0598) (64,1.0234)};
-\addlegendimage{black,mark=*,mark size=1.2pt}\addlegendentry{\ours{} (ours)}
-\addlegendimage{black,dashed,mark=o,mark size=1.2pt}\addlegendentry{TUCKET-cut}
+  every axis plot/.append style={line width=0.8pt},ymajorgrids,grid style={gray!20},axis line style={gray!60},tick style={gray!60},
+  legend columns=2,legend style={font=\tiny,at={(0.98,0.96)},anchor=north east,draw=none,fill=white,fill opacity=0.85,
+  text opacity=1,row sep=-1.5pt,column sep=4pt},legend cell align=left]
+\addplot[cCut,dashed,mark=*,mark size=1.3pt,mark options={solid,draw=white,line width=0.2pt,fill=cCut},forget plot] coordinates {(2,5129.7) (4,236.67) (8,3.1111) (16,1.5199) (32,1.1924) (64,1.0751)};
+\addplot[cOurs,solid,mark=*,mark size=1.3pt,mark options={solid,draw=white,line width=0.2pt,fill=cOurs},forget plot] coordinates {(2,1) (4,1) (8,1) (16,1.0125) (32,1.0322) (64,1.041)};
+\addplot[cCut,dashed,mark=square*,mark size=1.3pt,mark options={solid,draw=white,line width=0.2pt,fill=cCut},forget plot] coordinates {(2,1.9806) (4,1.73) (8,1.5415) (16,1.3137) (32,1.1363) (64,1.0487)};
+\addplot[cOurs,solid,mark=square*,mark size=1.3pt,mark options={solid,draw=white,line width=0.2pt,fill=cOurs},forget plot] coordinates {(2,1.0114) (4,1.01) (8,1.0105) (16,1.0145) (32,1.0212) (64,1.0405)};
+\addplot[cCut,dashed,mark=triangle*,mark size=1.3pt,mark options={solid,draw=white,line width=0.2pt,fill=cCut},forget plot] coordinates {(2,2.3382) (4,1.7258) (8,1.3687) (16,1.19) (32,1.0893) (64,1.0329)};
+\addplot[cOurs,solid,mark=triangle*,mark size=1.3pt,mark options={solid,draw=white,line width=0.2pt,fill=cOurs},forget plot] coordinates {(2,1.0063) (4,1.0079) (8,1.0116) (16,1.028) (32,1.0346) (64,1.0294)};
+\addplot[cCut,dashed,mark=diamond*,mark size=1.3pt,mark options={solid,draw=white,line width=0.2pt,fill=cCut},forget plot] coordinates {(2,2.3531) (4,1.6816) (8,1.3948) (16,1.1996) (32,1.094) (64,1.0316)};
+\addplot[cOurs,solid,mark=diamond*,mark size=1.3pt,mark options={solid,draw=white,line width=0.2pt,fill=cOurs},forget plot] coordinates {(2,1.0069) (4,1.0081) (8,1.012) (16,1.031) (32,1.0319) (64,1.0291)};
+\addlegendimage{cOurs,solid,line width=0.8pt}\addlegendentry{\ours{} (ours)}
+\addlegendimage{cCut,dashed,line width=0.8pt}\addlegendentry{TUCKET-cut}
+\addlegendimage{only marks,mark=*,mark size=1.4pt,black!70}\addlegendentry{AirQuality}
+\addlegendimage{only marks,mark=square*,mark size=1.4pt,black!70}\addlegendentry{Traffic}
+\addlegendimage{only marks,mark=triangle*,mark size=1.4pt,black!70}\addlegendentry{USStock}
+\addlegendimage{only marks,mark=diamond*,mark size=1.4pt,black!70}\addlegendentry{KRStock}
 \end{axis}
 \end{tikzpicture}

@@ -20,42 +20,43 @@ nodes.
 \centering
 \input{sec/gen_width}
 \caption{Cutting TUCKET's decompositions to a range of a non-temporal mode loses accuracy as the range narrows (dashed),
-while \ours{} stays close to Tucker-ALS on the queried box (solid). Medians over 20 queries per width on four real tensor
-streams; the ratio is $1$ when a method is as accurate as Tucker-ALS (Section~\ref{sec:exp-query}).}
-\Description{Log-log line chart of the error relative to Tucker-ALS against the width M of the range of mode 2. For all four
-data sets, the solid lines of MD-TUCKET stay close to a ratio of 1 for every width, while the dashed lines of TUCKET-cut rise
-as the width decreases, most steeply for AirQuality.}
+while \ours{} stays close to Tucker-ALS on the queried box (solid). Medians over all queries of our grid with the given $M$
+on four real tensor streams; the ratio is $1$ when a method is as accurate as Tucker-ALS (Section~\ref{sec:exp-query}).}
+\Description{Log-log line chart of the error relative to Tucker-ALS against the length M of the range of mode 2. For all four
+data sets, the solid lines of MD-TUCKET stay close to a ratio of 1 for every length, while the dashed lines of TUCKET-cut rise
+as the length decreases, most steeply for AirQuality.}
 \label{fig:width}
 \end{figure}
 
 \begin{table*}[t]
-\caption{Comparison in functionalities, time per query, and amortized time per insert (stream update). ``+ subspace'':
-with subspace STITCH for inserts and subspace Multi-Stitch with the HOSVD start for queries (Section~\ref{sec:substitch}).
-The bounds treat $p$ and $q$ as constants, assume a constant number of sweeps, and use nested time factors; see
-Table~\ref{tab:notation} for the symbols and Section~\ref{sec:complexity} for the exact bounds. $^\dagger$TUCKET answers index ranges only by cutting its decompositions
-to the queried indices (TUCKET-cut), which loses accuracy for narrow ranges (Figure~\ref{fig:width}).}
+\caption{Comparison in functionalities, time per query, and amortized time per insert. The bounds treat $p$ and $q$ as
+constants and assume a constant number of sweeps; see Table~\ref{tab:notation} for the symbols and
+Section~\ref{sec:complexity} for the exact bounds. $N_V\le\min\{(2D)^q,(2D\log 2D)^q/V\}$ is the number of decompositions an
+insert into \ours{} builds, and $C=r^2(L+(M+D)\log^2L)\log^{2q}M+(r^{p+1}+r^3\log L\log^qM)\log^2L\log^{2q}M$ the cost of
+combining the blocks of a query in the subspace. $^\ast$Adapted to boxes from Table~1 of TUCKET~\cite{qiu2024tucket}, for
+Zoom-Tucker with TUCKET's block size $T/(2\lceil\log T\rceil)$. $^\ddagger$Range extraction needs compressed slices that span
+the time mode, which an append changes.}
 \label{tab:compare}
 \footnotesize
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{4pt}
 \renewcommand{\arraystretch}{1.1}
 \begin{tabular}{@{}lccll@{}}
 \toprule
-Method & \twoline{Range}{queries} & \twoline{Stream}{updates} & Time per query & Amortized time per insert\\
+Method & \twoline{Index}{ranges} & \twoline{Stream}{updates} & Time per query & Amortized time per insert\\
 \midrule
-Tucker-ALS~\cite{delathauwer2000hooi} & \xmark & \xmark & $O\big(rLM^qD^{p-1-q}\big)$ & ---\\
-TUCKET~\cite{qiu2024tucket} & time only$^\dagger$ & \cmark
-  & \twoline{$O\big(r^p(L+(M+D)\log L)$}{$\quad+\,r^{2p-2}(L+M+D)+\log T\big)$}
+Tucker-ALS~\cite{delathauwer2000hooi} & raw data & \xmark & $O\big(rLM^qD^{p-1-q}\big)$ & ---\\
+D-Tucker~\cite{jang2020dtucker} & extraction & \xmark$^\ddagger$ & $O\big(r^2LM^qD^{p-2-q}\big)^\ast$ & ---\\
+Zoom-Tucker~\cite{jang2021zoomtucker} & cut & \xmark & $O\big(r^2L+(r^2(M+D)+r^{p+1})L\log T/T\big)^\ast$ & ---\\
+TUCKET~\cite{qiu2024tucket} & cut & \cmark
+  & $O\big(r^p(L+(M+D)\log L)+r^{2p-2}(L+M+D)+\log T\big)$
   & $O\big(rD^{p-1}+r^{2p-2}(D+\log T)\big)$\\
-\quad + subspace (ours) & time only$^\dagger$ & \cmark
-  & \twoline{$O\big(r^2(L+D\log^2L)$}{$\quad+\,(r^{p+1}+r^3\log L)\log^2L+\log T\big)$}
+\quad + subspace (ours) & cut & \cmark
+  & $O\big(r^2(L+D\log^2L)+(r^{p+1}+r^3\log L)\log^2L+\log T\big)$
   & $O\big(rD^{p-1}+r^p\log r+Dr^2\big)$\\
 \midrule
-\textbf{\ours{}} (ours) & time, index & \cmark
-  & \twoline{$O\big(r^p(L+(M+D)\log L)\log^qM$}{$\quad+\,r^{2p-2}(L+M+D)+\log T\big)$}
-  & \twoline{$O\big(rD^{p-1}\log^qD+D^qr^{2p-2-q}\log(DT)$}{$\quad+\,D^{q+1}r^{2p-3-q}\big)$}\\
-\quad + subspace (ours) & time, index & \cmark
-  & \twoline{$O\big(r^2(L+(M+D)\log^2L)\log^{2q}M$}{$\quad+\,(r^{p+1}+r^3\log L\log^qM)\log^2L\log^{2q}M+\log T\big)$}
-  & \twoline{$O\big(rD^{p-1}\log^qD+D^qr^{p-q}\log^{q+1}r$}{$\quad+\,D^{q+1}r^2\big)$}\\
+\textbf{\ours{}} (ours) & blocks & \cmark
+  & \twoline{$O\big(\log T+\log L\log^qM$}{$\quad+\,\min\{rLM^qD^{p-1-q},\ rVD^{p-1-q}\log^qM+C\}\big)$}
+  & $O\big(rD^{p-1}\log^qD+N_V(Dr^2+r^{p+1})\big)$\\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -68,14 +69,16 @@ range query}: a time range together with an index range on each of a chosen set 
 assume that the order of the indices of a query mode is meaningful (for example, stations ordered by region and stocks by
 sector), so that the groups of interest are contiguous ranges.
 
-Two simple answers exist, and neither is satisfactory (Table~\ref{tab:compare}). Running Tucker-ALS on the queried box is
-accurate, but every sweep touches all entries of the box. Alternatively, TUCKET can answer the time range and then cut every
-stored decomposition to the requested rows of the query modes, which represents them only through factors fitted to the
-whole mode. TUCKET cuts along time only nodes that overlap the queried range by at least a fraction $\theta=0.7$ of their
-length~\cite{qiu2024tucket}; along a query mode, the kept fraction can be arbitrarily small, and the error grows quickly as
-the range narrows (Figure~\ref{fig:width}). Such needs give rise to the following research
-question: \emph{given an evolving tensor time series, how can we answer multi-dimensional range queries of Tucker
-decomposition both efficiently and accurately, while still supporting stream updates?}
+Existing methods answer such queries only partially (Table~\ref{tab:compare}). Running Tucker-ALS on the queried box is
+accurate, but every sweep touches all entries of the box. TUCKET and Zoom-Tucker can answer the time range and then cut every
+decomposition to the requested rows of the query modes, which represents them only through factors fitted to the whole
+mode; TUCKET cuts along time only nodes that overlap the queried range by at least a fraction $\theta=0.7$ of their
+length~\cite{qiu2024tucket}, but along a query mode the kept fraction can be arbitrarily small, and the error grows quickly
+as the range narrows (Figure~\ref{fig:width}). D-Tucker~\cite{jang2020dtucker} compresses every slice of the tensor once and
+can extract a box from the compressed slices, but each query then works on every extracted slice, and the extraction keeps
+only the parts of slice-wide factors that fall into the range. Such needs give rise to the following research question:
+\emph{given an evolving tensor time series, how can we answer multi-dimensional range queries of Tucker decomposition both
+efficiently and accurately, while still supporting stream updates?}
 
 \begin{table}[t]
 \caption{Nomenclature.}
@@ -101,46 +104,49 @@ $\ell_n$, $\rho_n$ & length and width of a decomposition on mode $n$, $\rho_n\le
 $[T_s,T_e)$, $L$ & queried time range and its length $L=T_e-T_s$\\
 $[a_n,b_n)$, $M$ & queried range of mode $n\in\Qset$, with $b_n-a_n\le M$\\
 $h$ & level of a time node, which covers $2^h$ time steps\\
-$\theta$ & threshold for partial hits ($0.7$, as in TUCKET)\\
+$V$ & materialization threshold: the fewest cells (time $\times$ query modes) of a stored block\\
+$\theta$ & threshold for partial hits and pieces ($0.7$, as in TUCKET)\\
 \bottomrule
 \end{tabular}
 \end{table}
 
 To answer this question, we present \ours{}, a data structure for multi-dimensional range queries over a tensor stream.
-For every query mode, \ours{} fixes a complete segment tree~\cite{deberg2008cg} over the indices of the mode, and every node
-of TUCKET's stream segment tree stores one Tucker decomposition for every \emph{combination} of segment-tree nodes, one node
-per query mode. A query is split into its canonical pieces in every dimension, and the stored decompositions of the
-resulting blocks are combined by a block-form HOOI over the grid of blocks. Every block is thus represented by a
-decomposition that was fitted to that block, which keeps narrow ranges accurate. When a time step arrives, \ours{} decomposes
-the blocks of all combinations directly from the new slice and merges them only along time, so that no stored
-decomposition accumulates truncation errors along a query mode.
+For every query mode, \ours{} fixes a complete segment tree~\cite{deberg2008cg} over the indices of the mode. Every node of
+TUCKET's stream segment tree and every \emph{combination} of segment-tree nodes, one per query mode, form a block, and a query
+is covered by the blocks of its canonical pieces in every dimension. Every block is thus represented by a decomposition fitted
+to that block, which keeps narrow ranges accurate. Storing all of these decompositions would multiply the work of an insert
+and the space by $(2D)^q$, and most of them describe small blocks, which are barely smaller than their decompositions.
+\ours{} therefore stores the decomposition of a block only if the block has at least $V$ cells in time and the query modes,
+keeps the raw slices, and decomposes smaller blocks from the raw data when a query needs them. An insert then builds
+$O\big((2D\log2D)^q/V\big)$ decompositions amortized, and this work is spread over the following inserts, so that no insert
+takes long.
 
-Storing every combination makes inserts more expensive, by a factor of roughly $D^q$ for $q$ query modes of size $D$. We
-analyze this cost by adding up the cost of every STITCH with the true widths of its inputs, rather than charging every STITCH
-the cost of the largest one. We then observe that STITCH itself does more work than necessary: every factor of its result
-lies in the span of the factors of its two inputs on that mode, a space of dimension at most $2r$. Running all HOOI sweeps in
-these spans gives the same decomposition (under a mild uniqueness condition) without ever forming a long matrix, and the
-time factors never need to be formed during inserts. The same holds for the block-form HOOI of a query, which we moreover
-start, as Tucker-ALS starts, from the HOSVD of the assembled blocks, computed in the same spans. From this start, a single
-sweep suffices.
+At query time, the decompositions of the blocks are combined by a block-form HOOI over the grid of blocks, generalizing
+STITCH from two blocks to many. We observe that STITCH and this \emph{Multi-Stitch} do more work than necessary: every factor
+of their results lies in the span of the factors of their inputs on that mode, a space of dimension at most $2r$ for STITCH.
+Running all HOOI sweeps in these spans gives the same decomposition (under a mild uniqueness condition) without ever forming
+a long matrix. We moreover start Multi-Stitch, as Tucker-ALS starts, from the HOSVD of the assembled blocks, computed in the
+same spans; from this start, a single sweep suffices. For a box that is small or mostly covered by small blocks, decomposing it
+directly from the raw data is cheaper, and a planner chooses between the two plans.
 
 The main contributions of this paper are summarized as follows:
 \begin{itemize}
   \item \textbf{Problem.} We formulate multi-dimensional range queries of Tucker decomposition over tensor time series
         (Section~\ref{sec:problem}).
-  \item \textbf{Data structure.} We present \ours{}, which nests segment trees over the query modes inside TUCKET's stream
-        segment tree (Section~\ref{sec:design}), together with its query and insert algorithms (Section~\ref{sec:ops}).
+  \item \textbf{Data structure.} We present \ours{}, which nests segment trees over the query modes inside the stream
+        segment tree of TUCKET and stores only blocks with at least $V$ cells (Section~\ref{sec:design}), together with its
+        planned queries and deamortized inserts (Section~\ref{sec:ops}).
   \item \textbf{Subspace STITCH and Multi-Stitch.} We prove that both can be computed in the span of the factors of their
         inputs with the same output whenever the selected singular subspaces are unique, show how to compute a HOSVD start
         in this span, and represent time factors by small transfer matrices (Section~\ref{sec:substitch}).
-  \item \textbf{Theoretical guarantees.} We derive the query cost and the amortized and worst-case insert costs of \ours{}
-        with the true widths of all decompositions (Section~\ref{sec:complexity}). With \sstitch{}, the amortized insert cost
-        no longer depends on $T$, the worst-case insert cost no longer grows linearly with $T$, and the powers of $r$ in the
-        other insert terms drop from $2p-2-q$ and $2p-3-q$ to $p-q$ and $2$. With subspace Multi-Stitch, the query terms that
-        grow with $L$, $M$ and $D$ carry the factor $r^2$ instead of $r^p$ and $r^{2p-2}$.
-  \item \textbf{Empirical evaluation.} On four real tensor streams and on synthetic data, we confirm that the two STITCH
-        versions return the same decompositions, measure the effect of \sstitch{} on the costs of STITCH, inserts and
-        queries, and compare the answers of \ours{} with those of Tucker-ALS and of TUCKET-cut (Section~\ref{sec:exp}). On
-        random queries, \ours{} is more accurate than TUCKET-cut in \qoWins{} cases, \qoCutRatio$\times$ faster on average,
-        and \qoLatRatioBig$\times$ faster than Tucker-ALS on the three larger data sets.
+  \item \textbf{Theoretical guarantees.} We bound the query, insert and space costs of \ours{} in terms of $V$, with the
+        true widths of all decompositions (Section~\ref{sec:complexity}). An insert builds $O(N_V)$ decompositions amortized;
+        with nested time factors, its worst case grows with $T$ only through $O(\log T)$ bookkeeping; and the raw-data term
+        of a query does not grow with $L$. For TUCKET, \sstitch{}
+        removes the $\log T$ term from the amortized insert cost and the term linear in $T$ from the worst case.
+  \item \textbf{Empirical evaluation.} On four real tensor streams and \gTotal{} queries on a grid of time and index range
+        lengths, we compare our method with TUCKET-cut, Zoom-Tucker-cut, D-Tucker-cut and Tucker-ALS (Section~\ref{sec:exp}).
+        It has the lowest mean latency on every data set and is faster than each baseline in \gFastMin--\gFastMax\% of the
+        queries; its median error is \gMedOurs\% above that of Tucker-ALS, against \gMedCut\% for TUCKET-cut, and its
+        inserts are \inSpeedTk$\times$ as fast as TUCKET's.
 \end{itemize}

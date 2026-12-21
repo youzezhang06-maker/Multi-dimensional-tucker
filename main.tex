@@ -28,6 +28,10 @@
 \usepackage{multirow}
 \usepackage{pgfplots}
 \pgfplotsset{compat=1.16}
+\usepgfplotslibrary{groupplots,fillbetween}
+% series colors of the experiment figures (all-pairs colorblind-checked palette) and line styles per method
+\definecolor{cOurs}{HTML}{257DE0}\definecolor{cCut}{HTML}{00B894}\definecolor{cZoom}{HTML}{F2A600}
+\definecolor{cDT}{HTML}{008A17}\definecolor{cALS}{HTML}{EC4647}
 \usetikzlibrary{decorations.pathreplacing,calc,positioning,arrows.meta}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
@@ -86,21 +90,20 @@
 \begin{abstract}
 Given a tensor time series and a query that selects a time range together with index ranges on some of its non-temporal
 modes, how can we compute the Tucker decomposition of the selected subtensor efficiently and accurately? Such
-multi-dimensional range queries arise, for example, when analyzing the air pollution of the monitoring stations of one
-region during one month, or the stocks of one sector during one quarter. Existing data structures, most recently TUCKET,
-restrict only the time mode and always take every non-temporal mode in full. Cutting their decompositions to the requested
-indices loses accuracy as the ranges narrow, while running Tucker-ALS on the selected subtensor touches all of its entries
-in every iteration. We propose \ours{}, which nests a complete segment tree over every query mode inside each node of
-TUCKET's stream segment tree. Every queried box is then covered by blocks with their own stored decompositions, which a
-block-form higher-order orthogonal iteration combines without forming the box. We further show that this iteration, and
-STITCH, the merge operation of TUCKET and \ours{}, can run entirely in the span of the factors of their inputs, and can be
-started from a HOSVD computed in this span. These subspace versions return the same decompositions whenever the singular
-subspaces they select are unique. They remove the $\log T$ term from the amortized insert cost and the term linear in $T$
-from the worst-case insert cost, and in the query cost they replace the powers $r^p$ and $r^{2p-2}$ of the terms that grow
-with the side lengths of the queried box by $r^2$. On four real tensor streams, \ours{} answers multi-dimensional queries with a median
-excess error of \qoMedOurs\% over Tucker-ALS on the queried box, against \qoMedCut\% when TUCKET's decompositions are cut
-to the range; it is \qoCutRatio$\times$ faster than this cut on average and \qoLatRatioBig$\times$ faster than Tucker-ALS
-on the three larger data sets. \Sstitch{} reduces the total STITCH time of TUCKET by \qzStitch$\times$.
+queries arise, for example, for the air pollution of the stations of one region during one month. Existing data structures,
+most recently TUCKET, restrict only the time mode; cutting their decompositions to the requested indices loses accuracy as
+the ranges narrow, while Tucker-ALS on the selected subtensor touches all of its entries in every iteration. We propose \ours{}, which nests a
+complete segment tree over every query mode inside each node of TUCKET's stream segment tree. It stores the decomposition of
+a block only if the block has at least $V$ cells, decomposes smaller blocks from the retained raw data when a query needs
+them, and spreads the work of every insert over the following inserts. A planner either decomposes a small box directly or
+combines the blocks of the box by a block-form higher-order orthogonal iteration that, like STITCH, the merge operation of
+TUCKET, runs exactly in the span of the factors of its inputs and starts from a HOSVD computed there. We bound the costs of
+queries, inserts and space in terms of $V$. On four real tensor streams and \gTotal{} queries over a grid of time and index
+range lengths, \ours{} has the lowest mean latency on every data set (\gLatOurs~ms, against \gLatBase~ms for the fastest of
+TUCKET-cut, Zoom-Tucker-cut and D-Tucker-cut) and is faster than each of them in \gFastMin--\gFastMax\% of the queries. Its
+median error is \gMedOurs\% above that of Tucker-ALS on the box, against \gMedCut\% for TUCKET-cut; among the baselines, only D-Tucker-cut is
+more accurate, on long time ranges where its compressed slices keep the queried indices exactly. Inserts into \ours{} are
+\inSpeedTk$\times$ faster than into TUCKET with its published algorithm.
 \end{abstract}
 
 \maketitle

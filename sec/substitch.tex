@@ -121,9 +121,9 @@ of segments; result widths $\rho_1,\dots,\rho_p$; at most $S$ sweeps; stopping r
         $|f_s-f_{s-1}|<\tau$ with $N$ the squared norm of the data), or, in \ours{}, $|f_s-f_{s-1}|<\tau(1-f_s)$ with
         $N=\sum_b\|\Hc_b\|_F^2=\|\tilde{\T{B}}\|_F^2$.
   \item \textbf{Map back.} Every factor is $\mat{Q}_n\tilde{\mat{U}}^{(n)}$, formed segment by segment. Along the time mode
-        of STITCH, $\mat{Q}_1=\mathrm{diag}(\mat{U}_{\mathrm{L}},\mat{U}_{\mathrm{R}})$ by the trivial bases, and line~\ref{line:guard}
-        never replaces them (Lemma~\ref{lem:cost}), so the small matrix $\tilde{\mat{U}}^{(1)}$ itself can be stored
-        (Section~\ref{sec:nested}).
+        of STITCH, line~\ref{line:guard} never replaces the trivial bases (Lemma~\ref{lem:cost}), so
+        $\mat{Q}_1=\mathrm{diag}(\mat{U}_{\mathrm{L}},\mat{U}_{\mathrm{R}})$ and the small matrix $\tilde{\mat{U}}^{(1)}$
+        itself can be stored (Section~\ref{sec:nested}).
 \end{enumerate}
 
 The singular vectors of a matrix are not unique when singular values coincide, so we state exactness for the generic case
@@ -139,7 +139,7 @@ their results differ only by orthogonal changes of basis within these column spa
 the core. In particular, they represent the same tensor.
 \end{theorem}
 \begin{proof}
-First, an update depends on the other factors only through their column spaces: replacing $\mat{U}^{(m)}$ by
+First, an update depends on the other factors only via their column spaces: replacing $\mat{U}^{(m)}$ by
 $\mat{U}^{(m)}\mat{O}_m$ with an orthogonal $\mat{O}_m$ replaces $\mat{W}^{(m)}_c$ by $\mat{O}_m^\top\mat{W}^{(m)}_c$, which
 multiplies $\mat{Z}^{(n)}$ from the right by an orthogonal matrix (a Kronecker product of the $\mat{O}_m$). This changes
 neither the singular values of $\mat{Z}^{(n)}$ nor its left singular subspaces, nor the norm of the core, hence the fit.
@@ -162,16 +162,11 @@ orthogonal factors, so they have the same norm and the same fit $\|\G\|_F^2/N$, 
 sweep.
 \end{proof}
 
-If the assumption fails, the selected subspace is not unique for either version: with a tie at position $\rho_n$, or with
-fewer than $\rho_n$ nonzero singular values, any subspace that contains the singular vectors of the larger singular values
-and is completed inside the tied (or zero) part is a valid result. Every singular vector with a nonzero singular value lies
-in $[\mat{Q}_n]$ (Lemma~\ref{lem:span}), and $\mat{Q}_n$ has at least $\rho_n$ orthonormal columns by the rule of
-step~1 (even if the spans have smaller dimension, because the columns of the blocks' factors are linearly dependent), so the
-completion that the subspace version chooses lies inside $[\mat{Q}_n]$ and is one of the valid results of the usual
-version. Hence the subspace version always returns one of the results that the usual version may return, but the two
-versions may choose differently. In floating-point arithmetic, a small gap
-between the $\rho_n$-th and the $(\rho_n+1)$-th singular value makes the selected subspace sensitive to rounding; we measure
-the resulting differences in Section~\ref{sec:exp-exact}.
+If the assumption fails, the selected subspace is not unique for either version. Every singular vector with a nonzero
+singular value lies in $[\mat{Q}_n]$ (Lemma~\ref{lem:span}), and $\mat{Q}_n$ has at least $\rho_n$ orthonormal columns by the
+rule of step~1, so the subspace version still returns one of the results that the usual version may return, although the two
+may choose differently. In floating-point arithmetic, a small gap between the $\rho_n$-th and the $(\rho_n+1)$-th singular
+value makes the selected subspace sensitive to rounding; we measure the resulting differences in Section~\ref{sec:exp-exact}.
 
 \subsection{Nested Time Factors}
 \label{sec:nested}
@@ -179,14 +174,11 @@ On the time mode, the factor of a node $v$ is $\mathrm{diag}(\mat{U}_{\mathrm{L}
 $\mat{U}_{\mathrm{L}}$ and $\mat{U}_{\mathrm{R}}$ are the time factors of its left and right child and $\mat{S}_v$ has at most
 $2r$ rows and $r$ columns. \Sstitch{} along time uses the children's time factors as the bases of their segments, whose coordinates are
 identity blocks (Algorithm~\ref{alg:substitch}, line~\ref{line:trivial}), so inserts never form a time factor, and a node stores $O(r^2)$ numbers for its time factor instead of
-$O(2^hr)$. A query expands the time factor of every block it uses by pushing the small matrices down the subtree, with one
-small matrix product per node; with the true widths, this costs $O(2^hr^2)$ for a hit at level $h$ by the level sums of
-Section~\ref{sec:complexity}. The same idea
-underlies the nested bases of hierarchical matrices~\cite{hackbusch2015hmatrices} and hierarchical tensor
-formats~\cite{grasedyck2010htucker}. Nested factors save space and insert time. The bases of a query, however, need the
+$O(2^hr)$. A query expands the time factor of a hit at level $h$ by pushing the small matrices down its subtree, at a cost of
+$O(2^hr^2)$. The same idea underlies the nested bases of hierarchical matrices~\cite{hackbusch2015hmatrices} and hierarchical
+tensor formats~\cite{grasedyck2010htucker}. Nested factors save space and insert time. The bases of a query, however, need the
 blocks' time factors explicitly, so our implementation of \ours{} stores explicit time factors to avoid expanding them at
-query time, while the insert
-experiments with TUCKET use nested ones (Section~\ref{sec:exp-cost}).
+query time, while the insert experiments with TUCKET use nested ones (Section~\ref{sec:exp-stitch}).
 
 \begin{lemma}[Cost]
 \label{lem:cost}

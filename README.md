@@ -19,7 +19,7 @@ LaTeX source of the MD-TUCKET paper (PVLDB submission). It uses the official PVL
 | `sec/*.tex` | Sections |
 | `sec/gen_*.tex` | Tables, figures and numbers generated from `data/`; do not edit by hand |
 | `refs.bib` | Bibliography |
-| `data/` | Experiment results (JSON) that the tables and numbers come from; `data/real/q1v3_*.json` holds the final q = 1 queries and insert latencies |
+| `data/` | Experiment results (JSON) that the tables and numbers come from; `data/grid/grid_*.json` holds the (L, M) grid queries, inserts and space, `data/grid/vabl_*.json` the threshold study |
 | `tools/make_tables.py` | Regenerates `sec/gen_*.tex` from `data/`: `python3 tools/make_tables.py` |
 | `CHANGES.md` | Revision log |
 

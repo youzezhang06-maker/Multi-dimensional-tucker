@@ -2,29 +2,29 @@
 \label{sec:related}
 
 \paragraph{Tucker decomposition} Tucker decomposition~\cite{tucker1966} is usually computed by HOSVD and
-HOOI~\cite{delathauwer2000hosvd,delathauwer2000hooi}; see Kolda and Bader~\cite{kolda2009tensor} for a survey. D-Tucker
-\cite{jang2020dtucker} speeds up Tucker decomposition of dense tensors by compressing every slice with a randomized
-SVD~\cite{halko2011randomized}. These methods decompose one given tensor, so every range is decomposed again.
+HOOI~\cite{delathauwer2000hosvd,delathauwer2000hooi,kolda2009tensor}; randomized range finders~\cite{halko2011randomized}
+compute HOSVD-type decompositions with a few products per mode~\cite{minster2020randomized}. D-Tucker~\cite{jang2020dtucker}
+iterates on randomized SVDs of the slices of a dense tensor, and its streaming version~\cite{jang2023dtuckero} updates one
+decomposition of the whole stream. These methods decompose one given tensor, so every range is decomposed again.
 
-\paragraph{Range queries of decompositions} Zoom-SVD~\cite{jang2018zoomsvd} answers SVDs of time ranges of a multivariate
-time series from block-wise preprocessed SVDs, and Zoom-Tucker~\cite{jang2021zoomtucker} extends this approach to Tucker
-decomposition of tensor time series. Both fix a block size, which trades accuracy for speed. TUCKET~\cite{qiu2024tucket}
-replaces the fixed blocks by a stream segment tree, stitches the $O(\log L)$ nodes of a range with STITCH, prunes the hit
-set with partial hits, and supports appends. All three restrict only the time mode.
+\paragraph{Range queries of decompositions} Zoom-SVD~\cite{jang2018zoomsvd} and Zoom-Tucker~\cite{jang2021zoomtucker}
+answer time ranges from decompositions of blocks of a fixed size, which trades accuracy for speed. TUCKET~\cite{qiu2024tucket} replaces
+the fixed blocks by a stream segment tree, prunes the hit set with partial hits, and supports appends. All three restrict only
+the time mode.
 
 \paragraph{Streaming tensor decomposition} Dynamic tensor analysis~\cite{sun2006dta}, online CP
 decomposition~\cite{zhou2016onlinecp} and streaming Tucker approximation~\cite{sun2020streamingtucker} maintain one
-decomposition of the whole stream, or of a window, as data arrives; they do not answer arbitrary ranges.
+decomposition of the whole stream or of a window; they do not answer arbitrary ranges.
 
-\paragraph{Range structures and synopses in databases} Segment trees and multi-level trees answer orthogonal range
-queries by decomposing a range into $O(\log n)$ canonical pieces per dimension~\cite{deberg2008cg,bentley1975kdtree}. Data
-cubes precompute aggregates over groupings of dimensions~\cite{gray1997datacube}, and prefix sums answer range-sum queries in
-them~\cite{ho1997rangecube}. Approximate query processing answers range and aggregate queries from compact synopses such as
-samples, histograms, wavelets~\cite{chakrabarti2000wavelets} and sketches~\cite{cormode2012synopses}. These structures
-target aggregates that can be added or estimated from a summary; the decompositions of canonical blocks cannot be added,
-so \ours{} combines them by a block-form HOOI.
+\paragraph{Range structures and synopses in databases} Segment trees and multi-level trees decompose a range into
+$O(\log n)$ canonical pieces per dimension~\cite{deberg2008cg,bentley1975kdtree}. Data cubes precompute aggregates over
+groupings of dimensions~\cite{gray1997datacube,ho1997rangecube}, and approximate query processing uses samples, histograms,
+wavelets~\cite{chakrabarti2000wavelets} and sketches~\cite{cormode2012synopses}, including persistent and sliding-window
+matrix sketches~\cite{shi2021persistent,yin2024dsfd}. Such summaries can be added; decompositions of canonical blocks cannot,
+so \ours{} combines them by a block-form HOOI, and, as a data cube materializes only some views, it stores only blocks whose
+decompositions save work.
 
-\paragraph{Computing in a small subspace} Projecting an SVD update onto the span of the current singular vectors and the
-new data is the basis of incremental SVD~\cite{brand2006svd}, and nested bases keep hierarchical matrices and hierarchical
-tensor formats compact~\cite{hackbusch2015hmatrices,grasedyck2010htucker}. We show that every sweep of STITCH and
-Multi-Stitch, not only a single update, stays in the span of the inputs, so the whole iteration runs in it exactly.
+\paragraph{Computing in a small subspace} Incremental SVD projects an update onto the span of the current singular vectors
+and the new data~\cite{brand2006svd}, and nested bases keep hierarchical matrices and tensor formats
+compact~\cite{hackbusch2015hmatrices,grasedyck2010htucker}. We show that every sweep of STITCH and Multi-Stitch stays in the
+span of the inputs, so the whole iteration runs in it exactly.

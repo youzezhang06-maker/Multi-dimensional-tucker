@@ -153,3 +153,63 @@ algorithmic regular papers for "precise pseudocode" and allows 12 pages excludin
   so along time Q_1 = diag(U_L, U_R) with identity coordinates also when a child's width equals its length (before, such a
   segment kept its original coordinates, and the stored small matrix would not have been a transfer matrix). The guard of
   line 10 never replaces these bases for STITCH (Lemma 6.4). Same rule in mdq.py; answers unchanged (<= 7.3e-14).
+
+## v8: selective materialization, query planner, new baselines, (L, M) grid (2026-12-21)
+Based on the cloud copy of v7.2: the linked computer was not reachable, so changes made to the repository after v7.2
+are not included. Compare before overwriting.
+
+### Method (Sections 4-5)
+- Selective materialization (new Section 4.3): the block of time node w (level h) and combination u of segment-tree nodes
+  is stored only if 2^h |u| >= V (V = 256); threshold level h_u = max(0, ceil(log2(V/|u|))). The raw slices are kept, and
+  smaller blocks are decomposed from them when a query needs them. Figure 3 shows the stored blocks for V = 8.
+- Deamortized insert (Algorithm 2): a threshold block is decomposed from the raw slices by a truncated HOSVD (Gram
+  matrices); blocks above it are built by batched subspace STITCH along time (HOSVD start, one sweep). Tasks are grouped
+  into chunks of at most 2V cells in a FIFO queue, and every insert runs at most K = 3 chunks.
+- Query planner (Algorithm 1): partial pieces along query modes with theta = 0.7 (as TUCKET's partial hits along time);
+  adjacent all-raw rows and columns of the block grid are merged, so the blocks still form a grid; a cost model chooses
+  between the direct plan (randomized HOSVD of the box, one power step, then one HOOI update per mode) and the stitch plan
+  (raw rectangles by the same randomized HOSVD, then subspace Multi-Stitch with the HOSVD start and one sweep).
+- Not implemented: a query that arrives while a block is still queued would use the children of its time node or the raw
+  data. The text describes this; the experiments run queries after the inserts, as TUCKET's evaluation does.
+
+### Analysis (Section 7)
+- N_V = sum_u min(1, |u|/V) <= min{(2D-1)^q, (D(ceil(log D)+1))^q / V} decompositions per insert (N_V = 7/4 for q = 1,
+  D = 64, V = 256).
+- Proposition 7.1 (Multi-Stitch), Theorem 7.2 (query: log T + log L log^q M + min of the direct plan and the stitch plan;
+  the raw-data term rVD^{p-1-q} log^q(2M) does not grow with L), Theorem 7.3 (insert, amortized and worst case with K
+  chunks per insert), Corollary 7.4 (TUCKET with subspace STITCH), Proposition 7.5 (space: TD^{p-1} raw numbers plus at
+  most 2TN_V decompositions). Validation paragraph: 3.2-3.5 builds per insert measured, against 254 for the full structure.
+- Table 1: rows for D-Tucker and Zoom-Tucker; Table 2 adds V and theta.
+
+### Experiments (Section 8, rewritten)
+- Baselines: TUCKET-cut; Zoom-Tucker-cut (blocks of T/(2 ceil(log2 T)) = 315/92/91/125 steps, Tucker-ALS per block, QR trim,
+  TUCKET's stitching); D-Tucker-cut (rank-10 SVDs of the slices of the two largest modes, extraction, D-Tucker's
+  initialization and iterations; equal to HOOI on the extracted compressed box up to 3e-13); Tucker-ALS timed with TUCKET's
+  settings, converged Tucker-ALS (tol 1e-6, <= 200 sweeps) as the accuracy reference.
+- Workload: L in {16, 32, ...} up to about T/2, M in {2, ..., 64}, 20 random queries per cell, 3600 queries; every method
+  answers every query 3 times in a random order of the methods (median kept); bootstrap 95% CIs; medians of the relative
+  error, because the reference error is below 1e-4 on 200 AirQuality boxes.
+- New Figure 4 (latency and error against L, CI bands), Table 3 (summary per data set), Figure 5 (every (L, M) cell:
+  ratio to the best baseline), Table 4 (inserts and space), Table 5 (threshold V); Figure 1 is now computed from the grid
+  (color = method, as in Figure 4; marker = data set).
+- Results: mean latency 1.81-2.84 ms vs 3.60-6.42 (TUCKET-cut), 3.74-6.63 (Zoom-Tucker-cut), 4.63-11.0 (D-Tucker-cut),
+  33.6-376 ms (Tucker-ALS); faster than each baseline in 80-96% of the queries, fastest in 143 of 180 cells and at every L.
+  Median relative error 0.6-2.0% vs 27.2-104% (TUCKET-cut), 30.2-153% (Zoom-Tucker-cut), 1.48-192% (D-Tucker-cut); lowest
+  median error in 122 of 180 cells. Inserts 0.443-2.66 ms, 1.2-2.4x faster than published TUCKET; slowest insert
+  19.9-26.6 ms vs 45.8-114 ms. Planner: 25-29% lower latency and median error 0.9-2.1% -> 0.4-1.4% (canonical pieces);
+  partial pieces another 16-24% lower latency for +0.2-0.6 points of error. V = 256 -> 1024: 1.8-2.2x less insert work, 1.6-3.3x less
+  space, +8-23% latency.
+- Stated honestly in the text: converged Tucker-ALS is the most accurate method in all but one query; D-Tucker-cut is
+  more accurate from L = 128-512 on (Traffic, USStock, KRStock), at up to 110-117 ms per query; TUCKET with the truncated
+  SVD of the slice and subspace STITCH inserts faster than MD-TUCKET on Traffic, USStock and KRStock; MD-TUCKET stores
+  2.5-6.3x TUCKET's space plus 24-125 MB of raw data (102-184 MB with nested time factors).
+- Removed: the data set table (shapes are in the text), the table of TUCKET on full streams and the planner table (both
+  as text), and the old q1 tables and figures (data/real/q1v3_*.json is no longer used).
+
+### Text and layout
+- Abstract, introduction (Table 1, nomenclature, contributions), related work (D-Tucker, randomized HOSVD, persistent
+  sketches, DS-FD) and conclusion rewritten; refs: jang2023dtuckero, minster2020randomized, shi2021persistent, yin2024dsfd.
+- Length checked with the template's own fonts (libertine, newtxmath, microtype with font expansion, as on Overleaf with
+  pdfLaTeX): the body ends on page 12 and the references start at the bottom of page 12. No overfull lines.
+- The ambiguous "exceeds that of Tucker-ALS by x%, that of TUCKET-cut by y%" is now "x% above Tucker-ALS, against y% for
+  TUCKET-cut" (abstract, finding (ii), contributions).
